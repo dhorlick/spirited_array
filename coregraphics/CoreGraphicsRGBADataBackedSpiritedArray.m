@@ -1,5 +1,5 @@
 //
-//  CoreGraphicsRGBADataBackedSpirtedArray.m
+//  CoreGraphicsRGBADataBackedSpiritedArray.m
 //  spiritedarray
 //
 //  Created by Dave Horlick on 9/15/13.

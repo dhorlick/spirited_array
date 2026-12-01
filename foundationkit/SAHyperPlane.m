@@ -1,5 +1,5 @@
 //
-//  SAHyperCube.m
+//  SAHyperPlane.m
 //  spiritedarray
 //
 //  Created by Dave Horlick on 11/5/12.

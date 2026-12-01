@@ -1,5 +1,5 @@
 //
-//  SAView.h
+//  SAMacView.h
 //  spiritedarray
 //
 //  Created by Dave Horlick on 10/19/12.

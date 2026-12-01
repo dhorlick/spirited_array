@@ -1,5 +1,5 @@
 //
-//  AppKitAwareSpirtedArrayFactory.m
+//  AppKitAwareSpiritedArrayFactory.m
 //  spiritedarray
 //
 //  Created by Dave Horlick on 8/27/13.
