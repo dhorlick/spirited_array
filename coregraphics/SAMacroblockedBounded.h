@@ -1,5 +1,5 @@
 //
-//  SAH264Bounded.h
+//  SAMacroblockedBounded.h
 //  spiritedarray
 //
 //  Created by Dave Horlick on 9/22/13.
