@@ -19,7 +19,7 @@
 
 @implementation SAH264AvEncoder
 
--(void) encodeViewHelper:(SAViewHelper*)h264ViewHelper BlurRadius:(uint)blurRadius Url:(NSURL*)url QuicktimeContainer:(BOOL)quicktimeContainer CompletionHandler:(void (^)(NSError* error))completionHandler
+-(void) encodeViewHelper:(SAViewHelper*)h264ViewHelper BlurRadius:(uint)blurRadius Url:(NSURL*)url QuicktimeContainer:(BOOL)quicktimeContainer ProgressHandler:(void (^)(double fraction))progressHandler CompletionHandler:(void (^)(NSError* error))completionHandler
 {
     void (^report)(NSError*) = ^(NSError* failure)
     {
@@ -109,8 +109,12 @@
             if (done)
                 return;
             
-            uint frames = [[h264ViewHelper content] frames];
+            // Not [h264ViewHelper content], which is nil until the grid has been sampled at the current tile size.
+            SpiritedArray* animation = [h264ViewHelper obtainSpiritedArray];
+            uint frames = [animation frames];
             NSError* failure = nil;
+            if (frames==0)
+                failure = [SAH264AvEncoder errorWithDescription:@"There are no frames to export."];
             
             while (failure==nil && frame<frames && [writerInput isReadyForMoreMediaData])
             {
@@ -127,8 +131,13 @@
                     {
                         if ([adaptor appendPixelBuffer:pxbuffer withPresentationTime:CMTimeMake(time, 100)])
                         {
-                            time += [[h264ViewHelper content] delayInCentisAfterFrame:frame];
+                            time += [animation delayInCentisAfterFrame:frame];
                             frame++;
+                            
+                            double fraction = (double)frame / (double)frames;
+                            dispatch_async(dispatch_get_main_queue(), ^{
+                                progressHandler(fraction);
+                            });
                         }
                         else
                         {

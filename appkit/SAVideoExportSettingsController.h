@@ -26,9 +26,13 @@
 /** Selects the default choice for a newly-presented export panel. */
 - (void)selectDefaultDimensions;
 
-/** NO if another choice is selected, or the width or height has since been edited. */
-- (BOOL)isTrimmedToContent;
+/**
+ * YES if the on-screen picture should be exported as-is, at its current tile size: either trimmed to content, or at a
+ * custom size that started from there and is no smaller in either direction, which adds a margin.
+ */
+- (BOOL)usesTrimmedFraming;
 
+- (IBAction)doExportDimensionsCustom:(id)sender;
 - (IBAction)doExportDimensionsTrimmedToContent:(id)sender;
 - (IBAction)doExportDimensionsMoreOrLessWindowSize:(id)sender;
 - (IBAction)doExportDimensionsFullHighDef:(id)sender;

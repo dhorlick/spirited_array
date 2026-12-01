@@ -317,7 +317,7 @@
  */
 -(SAViewHelper*)makeExportViewHelperWithPresetBlockSize:(uint)presetBlockSize TrimmedBlockSize:(uint)trimmedBlockSize
 {
-    BOOL trimmed = [self.videoExportSettingsController isTrimmedToContent];
+    BOOL trimmed = [self.videoExportSettingsController usesTrimmedFraming];
     uint blockSize = trimmed ? trimmedBlockSize : presetBlockSize;
     
     NSRect rect = NSMakeRect(0, 0,
@@ -327,6 +327,9 @@
     SAMacroblockedBounded* bounded = [[SAMacroblockedBounded alloc] initWithBounded:[[SAConcreteBounded alloc] initWith:rect]
                                                                AndMacroblockOfWidth:blockSize AndHeight:blockSize];
     
+    // The on-screen preview keeps drawing during a video export, so the export can't share its tiling style.
+    SATileDrawingStrategy* exportTileDrawingStrategy = [[self.viewHelper tileDrawingStrategy] copy];
+    
     SAViewHelper* exportViewHelper;
     
     if (trimmed)
@@ -334,14 +337,14 @@
         // No resampling or tile resizing: the picture has to be exactly what was measured.
         exportViewHelper = [[SAViewHelper alloc] initWith:bounded Content:trimmedContent
                                                 TileWidth:trimmedTileWidth TileHeight:trimmedTileHeight];
-        [exportViewHelper setTileDrawingStrategy:[self.viewHelper tileDrawingStrategy]];
+        [exportViewHelper setTileDrawingStrategy:exportTileDrawingStrategy];
     }
     else
     {
         float tileFootprintCorrectionFactor = [self leastUpheavalTileFootprintCorrectionFactor];
         
         exportViewHelper = [[SAViewHelper alloc] initWith:bounded Path:[self.viewHelper spiritedArraySourceFilePath]];
-        [exportViewHelper setTileDrawingStrategy:[self.viewHelper tileDrawingStrategy]];
+        [exportViewHelper setTileDrawingStrategy:exportTileDrawingStrategy];
         
         // Otherwise, setting one tile dimension would overwrite the other.
         exportViewHelper.resizeTileWidthAndHeightTogether = NO;
@@ -367,6 +370,55 @@
     [alert beginSheetModalForWindow:_window completionHandler:nil];
 }
 
+-(void)exportVideoToUrl:(NSURL*)url QuicktimeContainer:(BOOL)quicktimeContainer BlurRadius:(uint)blurRadius SavePanel:(NSSavePanel*)savePanel
+{
+    // H.264 video needs even dimensions. Other than when trimming, round to whole 8-pixel blocks.
+    SAViewHelper* exportViewHelper = [self makeExportViewHelperWithPresetBlockSize:8U TrimmedBlockSize:2U];
+    
+    NSTextField* label = [NSTextField labelWithString:[NSString stringWithFormat:@"Exporting “%@”…", [url lastPathComponent]]];
+    label.frame = NSMakeRect(20, 52, 360, 18);
+    label.lineBreakMode = NSLineBreakByTruncatingMiddle;
+    
+    NSProgressIndicator* progressIndicator = [[NSProgressIndicator alloc] initWithFrame:NSMakeRect(20, 22, 360, 20)];
+    progressIndicator.indeterminate = NO;
+    progressIndicator.minValue = 0.0;
+    progressIndicator.maxValue = 1.0;
+    
+    NSPanel* progressPanel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 400, 90)
+                                                        styleMask:NSWindowStyleMaskTitled
+                                                          backing:NSBackingStoreBuffered
+                                                            defer:NO];
+    progressPanel.releasedWhenClosed = NO;
+    [progressPanel.contentView addSubview:label];
+    [progressPanel.contentView addSubview:progressIndicator];
+    
+    // The save panel's sheet has to be out of the way before another can be presented.
+    [savePanel orderOut:nil];
+    [_window beginSheet:progressPanel completionHandler:nil];
+    
+    SAH264AvEncoder* encoder = [SAH264AvEncoder new];
+    [encoder encodeViewHelper:exportViewHelper BlurRadius:blurRadius Url:url QuicktimeContainer:quicktimeContainer
+        ProgressHandler:^(double fraction)
+        {
+            progressIndicator.doubleValue = fraction;
+            
+            if (fraction>=1.0)
+            {
+                // The file still needs to be finished off, which can't be measured.
+                label.stringValue = [NSString stringWithFormat:@"Finishing “%@”…", [url lastPathComponent]];
+                progressIndicator.indeterminate = YES;
+                [progressIndicator startAnimation:nil];
+            }
+        }
+        CompletionHandler:^(NSError* error)
+        {
+            [self->_window endSheet:progressPanel];
+            
+            if (error!=nil)
+                [self showVideoExportFailure:error];
+        }];
+}
+
 -(IBAction)doExportAsH264EncodedMp4Video:(id)sender
 {
     NSSavePanel* panel = [NSSavePanel savePanel];
@@ -381,13 +433,7 @@
          {
 			 SALayer* layer = (SALayer*)(self->_view.layer);
              
-             SAH264AvEncoder* encoder = [SAH264AvEncoder new];
-             // H.264 video needs even dimensions. Other than when trimming, round to whole 8-pixel blocks.
-             [encoder encodeViewHelper:[self makeExportViewHelperWithPresetBlockSize:8U TrimmedBlockSize:2U] BlurRadius:layer.blurRadius Url:[panel URL] QuicktimeContainer:NO CompletionHandler:^(NSError* error)
-                {
-                    if (error!=nil)
-                        [self showVideoExportFailure:error];
-                }];
+             [self exportVideoToUrl:[panel URL] QuicktimeContainer:NO BlurRadius:layer.blurRadius SavePanel:panel];
          }
      }
      ];
@@ -408,13 +454,7 @@
          {
 			 SALayer* layer = (SALayer*)(self->_view.layer);
              
-             SAH264AvEncoder* encoder = [SAH264AvEncoder new];
-			 // H.264 video needs even dimensions. Other than when trimming, round to whole 8-pixel blocks.
-			 [encoder encodeViewHelper:[self makeExportViewHelperWithPresetBlockSize:8U TrimmedBlockSize:2U] BlurRadius:layer.blurRadius Url:[panel URL] QuicktimeContainer:YES CompletionHandler:^(NSError* error)
-                {
-                    if (error!=nil)
-                        [self showVideoExportFailure:error];
-                }];
+             [self exportVideoToUrl:[panel URL] QuicktimeContainer:YES BlurRadius:layer.blurRadius SavePanel:panel];
          }
      }
      ];

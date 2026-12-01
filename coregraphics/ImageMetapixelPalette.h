@@ -14,6 +14,8 @@
  the supplied Tile Drawing strategy. Outputs CGImageRef's.
  
  The content of these tiles is not animated.
+
+ The palette owns the images. Callers mustn't release them, and need to retain any that must outlive the palette.
  */
 @interface ImageMetapixelPalette : NSObject
 {

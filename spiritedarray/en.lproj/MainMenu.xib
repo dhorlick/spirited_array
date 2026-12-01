@@ -407,6 +407,9 @@
                             <buttonCell type="radio" title="custom" imagePosition="left" alignment="left" tag="5" inset="2" id="rfw-RA-uWn">
                                 <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
                                 <font key="font" metaFont="system"/>
+                                <connections>
+                                    <action selector="doExportDimensionsCustom:" target="ZXz-AX-ooX" id="Cu5-aC-tn1"/>
+                                </connections>
                             </buttonCell>
                         </column>
                     </cells>
