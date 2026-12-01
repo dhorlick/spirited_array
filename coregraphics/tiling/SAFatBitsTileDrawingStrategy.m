@@ -35,7 +35,7 @@ static const SAColorType bluish = {237, 242, 255};
 
 -(void) drawX: (uint)x Y: (uint)y Color: (SAColorType) color Context:(CGContextRef)context Height:(uint)height
 {
-    [SATileDrawingStrategy setFillColorTo:bluish OnContext:context];
+    [SATileDrawingStrategy setFillColorTo:[self paperColor] OnContext:context];
     CGRect backgroundRect = CGRectMake(x*metapixelWidthInPixels,
                                        (height-y-1)*metapixelHeightInPixels,
                                        metapixelWidthInPixels,
@@ -43,10 +43,8 @@ static const SAColorType bluish = {237, 242, 255};
     CGContextFillRect(context, backgroundRect);
     
     
-    if (color.Red > 127U || color.Blue > 127U || color.Green > 127)
-        CGContextSetRGBFillColor(context, 0.93f, 0.95f, 1.0f, 1.0f);
-    else
-        CGContextSetRGBFillColor(context, 0.0f, 0.0f, 0.0f, 1.0f);
+    BOOL bright = color.Red > 127U || color.Blue > 127U || color.Green > 127;
+    [SATileDrawingStrategy setFillColorTo:(bright ? [self paperColor] : [self inkColor]) OnContext:context];
     
     CGRect rect = CGRectMake(x*metapixelWidthInPixels,
                              (height-y-1)*metapixelHeightInPixels,
@@ -58,7 +56,17 @@ static const SAColorType bluish = {237, 242, 255};
 
 -(SAColorType) backgroundColor
 {
+    return [self paperColor];
+}
+
+-(SAColorType) paperColor
+{
     return bluish;
+}
+
+-(SAColorType) inkColor
+{
+    return [SpiritedArray black];
 }
 
 @end

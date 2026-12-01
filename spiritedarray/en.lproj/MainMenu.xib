@@ -131,6 +131,12 @@
                                     <action selector="doFatBits:" target="494" id="566"/>
                                 </connections>
                             </menuItem>
+                            <menuItem title="Inverse Fat Bits" enabled="NO" id="iFb-Mn-Itm">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="doInverseFatBits:" target="494" id="iFb-Ac-Tn1"/>
+                                </connections>
+                            </menuItem>
                         </items>
                     </menu>
                 </menuItem>
@@ -326,6 +332,7 @@
                 <outlet property="exportSettingsView" destination="nJ8-TI-Hsp" id="QuS-Xj-bxJ"/>
                 <outlet property="fatBits" destination="298" id="570"/>
                 <outlet property="graphPaper" destination="586" id="587"/>
+                <outlet property="inverseFatBits" destination="iFb-Mn-Itm" id="iFb-Ou-Tl1"/>
                 <outlet property="lightEmittingDiodes" destination="297" id="569"/>
                 <outlet property="lockIcon" destination="pam-5Y-fdA" id="yGg-9q-NAb"/>
                 <outlet property="radius0" destination="7rs-XY-9Q4" id="sjg-fo-Ug5"/>
