@@ -16,7 +16,9 @@
 +(CGImageRef) convertToCoreGraphicsImage: (SpiritedArray*)spiritedArray Frame: (uint) frame
 {
     uint arrLength = [spiritedArray width] * [spiritedArray height] * 3;
-    UInt8 pixelData[arrLength];
+    CFMutableDataRef rgbData = CFDataCreateMutable(NULL, arrLength);
+    CFDataSetLength(rgbData, arrLength);
+    UInt8* pixelData = CFDataGetMutableBytePtr(rgbData);
     
     // fill the raw pixel buffer with arbitrary gray color for test
 
@@ -35,8 +37,6 @@
     }
     
     CGColorSpaceRef colorspace = CGColorSpaceCreateDeviceRGB();
-    
-    CFDataRef rgbData = CFDataCreate(NULL, pixelData, arrLength);
     
     CGDataProviderRef provider = CGDataProviderCreateWithCFData(rgbData);
     
