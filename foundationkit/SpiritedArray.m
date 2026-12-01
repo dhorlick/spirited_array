@@ -7,6 +7,7 @@
 
 static const SAColorType WHITE = {255, 255, 255};
 static const SAColorType BLACK = {0, 0, 0};
+static const uint DEFAULT_PLAYBACK_DELAY_IN_CENTIS = 10U;
 
 -(id) initWithFileNameToRead: (NSString*)fileName
 {
@@ -36,7 +37,13 @@ static const SAColorType BLACK = {0, 0, 0};
          userInfo:nil];
 }
 
--(uint) averageDelayInCentisBetweenFrames
+-(uint) playbackDelayInCentisAfterFrame: (uint)frame
+{
+    uint delay = [self delayInCentisAfterFrame:frame];
+    return delay>0U ? delay : DEFAULT_PLAYBACK_DELAY_IN_CENTIS;
+}
+
+-(uint) averagePlaybackDelayInCentisBetweenFrames
 {
     if (frames==0U)
         return 0U;
@@ -45,7 +52,7 @@ static const SAColorType BLACK = {0, 0, 0};
     for (uint frame=0U; frame<frames; frame++)
     {
         // NSLog(@"delay --> %u", [self delayInCentisAfterFrame:frame]);
-        total += [self delayInCentisAfterFrame:frame];
+        total += [self playbackDelayInCentisAfterFrame:frame];
     }
     
     return (uint)(total / frames);

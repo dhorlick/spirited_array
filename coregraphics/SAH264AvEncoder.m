@@ -131,7 +131,7 @@
                     {
                         if ([adaptor appendPixelBuffer:pxbuffer withPresentationTime:CMTimeMake(time, 100)])
                         {
-                            time += [animation delayInCentisAfterFrame:frame];
+                            time += [animation playbackDelayInCentisAfterFrame:frame];
                             frame++;
                             
                             double fraction = (double)frame / (double)frames;

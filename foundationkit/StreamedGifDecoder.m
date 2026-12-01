@@ -5,6 +5,9 @@
 
 @implementation StreamedGifDecoder
 
+/** The value of lineWithinFrame when no line of the current image has been read. */
+static const int NO_LINE = -1;
+
 -(id) initWithFileNameToRead: (NSString*)designatedFilePath
 {
 	if (self = [super init])
@@ -25,44 +28,51 @@
             backgroundColorIndex = -1;
         
         mustMaintainTwoDimensionalState = NO;
-        twoDimensionalState = nil; // If the GIF includes transparency, we need to keep track of the screen in order to determine the colors of composited pixels
+        twoDimensionalState = nil; // If the GIF uses disposal method 1 (do not dispose), we need to keep track of the screen in order to determine the colors of composited pixels
 						
 		BOOL finishedReading = false;
         delayInCentisAfterFrames = [[NSMutableArray alloc] init];
 		
-        int initTimeFramesCounter = 0;
-        
-		do
-		{
-			finishedReading = [self nextChunk: &initTimeFramesCounter];
-			// NSLog(@"frames so far = %i", frames);
-		}
-		while (!finishedReading);
-        
-        frames = initTimeFramesCounter;
-        // frames = 1; // TODO remove this
-		
-		// NSLog(@"gifFile->ImageCount = %i", gifFile->ImageCount);
-        // NSLog(@"mustMaintainTwoDimensionalState? %@", mustMaintainTwoDimensionalState?@"yes":@"no");
-        
-        // NSLog(@"SColorResolution: %i", gifFile->SColorResolution);
-        
-        if (frames==0 && gifFile->ImageCount==1)
+        int lastImageIndex = -1;
+
+        @try
         {
-            // degenerate, static image case.
-            frames = 1;
+            do
+            {
+                finishedReading = [self nextChunk: &lastImageIndex];
+                // NSLog(@"frames so far = %i", frames);
+            }
+            while (!finishedReading);
+
+            if (lastImageIndex<0)
+            {
+                @throw [NSException exceptionWithName:NSInternalInconsistencyException
+                                               reason:@"The GIF doesn't contain any images."
+                                             userInfo:nil];
+            }
+
+            // This covers the degenerate, static image case too: one image makes one frame, with or without a GCE.
+            frames = lastImageIndex + 1;
+
+            // NSLog(@"gifFile->ImageCount = %i", gifFile->ImageCount);
+            // NSLog(@"mustMaintainTwoDimensionalState? %@", mustMaintainTwoDimensionalState?@"yes":@"no");
+
+            // NSLog(@"SColorResolution: %i", gifFile->SColorResolution);
+
+            // NSLog(@"frames after initialization = %u", frames);
+
+            if (gifFile->Image.Interlace==0)
+                interlaced = NO;
+            else
+                interlaced = YES;
         }
-        
-        // NSLog(@"frames after initialization = %u", frames);
-		
-        if (gifFile->Image.Interlace==0)
-            interlaced = NO;
-        else
-            interlaced = YES;
-        
-		[self close];
+        @finally
+        {
+            [self close];
+        }
+
         [self reset];
-        
+
 		// NSLog (@"returning self…");
 	}
 	
@@ -179,7 +189,9 @@
         // NSLog(@"lineWithinFrame = %i", lineWithinFrame);
     }
     
-    if ((frameIndex > requestedFrameIndex || (frameIndex==requestedFrameIndex && lineWithinFrame > requestedY)) && gifFile!=nil)
+    // lineWithinFrame counts from the top of the image, but requestedY counts from the top of the screen.
+    if (gifFile!=nil && (frameIndex > requestedFrameIndex
+        || (frameIndex==requestedFrameIndex && lineWithinFrame > (int)requestedY - gifFile->Image.Top)))
 	{
 		// need to respool GIF
 		// NSLog (@"respooling GIF for REQUEST of (%u, %u) of frame %u when frameIndex = %u and lineWithinFrame = %u", requestedX, requestedY, requestedFrameIndex, frameIndex, lineWithinFrame);
@@ -200,7 +212,7 @@
 	[self openIfNecessary];
 	
 	// while (frameIndex > frame || y > lineWithinFrame || !readingImageData)
-    while (frameIndex < requestedFrameIndex || !readingImageData || (lineWithinFrame < (requestedY-gifFile->Image.Top)))
+    while (frameIndex < requestedFrameIndex || !readingImageData || (lineWithinFrame < (int)requestedY - gifFile->Image.Top))
 	{	
 		// NSLog(@"Still need frame %u and y %u", requestedY, requestedFrameIndex);
         
@@ -218,6 +230,13 @@
 
 - (BOOL) nextChunk: (int*) framesEncountered
 {
+    if (framesEncountered == NULL)
+    {
+        @throw [NSException exceptionWithName:NSInvalidArgumentException
+                                       reason:@"Must provide framesEncountered."
+                                     userInfo:nil];
+    }
+
 	// NSLog (@"Fast-forwarding. frameIndex = %i and lineWithinFrame = %i and readingImageData %d", frameIndex, lineWithinFrame, readingImageData);
 	
 	// NSLog(@"type = %i", (type));
@@ -247,9 +266,9 @@
 		else
 		{						
 			// NSLog(@"lineWithinFrame %u matches or exceeds gifFile->SHeight %u", lineWithinFrame, gifFile->SHeight);
-            lineWithinFrame = -1;
+            lineWithinFrame = NO_LINE;
 			readingImageData = false;
-            disposalMethod = 0;
+            [self resetGraphicsControl];  // A graphics control extension only applies to one image.
 		}
 	}
 	else
@@ -281,16 +300,32 @@
                     NSLog(@"*** Found local color table!");
                 else
                     NSLog(@"*** Did NOT find local color table!"); */
-				
-                readingImageData = true;
-                lineWithinFrame = -1;
-                
-                if ((*framesEncountered)==-1)
+
+                // giflib doesn't check this, and rasterBits only holds one screen-width line.
+                if (gifFile->Image.Left < 0 || gifFile->Image.Top < 0
+                    || gifFile->Image.Width < 0 || gifFile->Image.Height < 0
+                    || gifFile->Image.Left + gifFile->Image.Width > gifFile->SWidth
+                    || gifFile->Image.Top + gifFile->Image.Height > gifFile->SHeight)
                 {
-                    (*framesEncountered) = 0;
-                    // NSLog(@"Hey, there! Incremented framesEncountered from -1 to 0");
+                    @throw [NSException exceptionWithName:NSInternalInconsistencyException
+                           reason:[NSString stringWithFormat:@"GIF frame at (%d, %d) of size %d x %d doesn't fit within the %d x %d screen.",
+                                   gifFile->Image.Left, gifFile->Image.Top, gifFile->Image.Width, gifFile->Image.Height,
+                                   gifFile->SWidth, gifFile->SHeight]
+                         userInfo:nil];
                 }
-                
+
+                readingImageData = true;
+                lineWithinFrame = NO_LINE;
+
+                (*framesEncountered)++; // The index of this image
+
+                // Delays are collected on the first pass thru the file. Later passes find them already there.
+                // A still GIF needn't specify any delay at all, so record zero for an image without one.
+                if (*framesEncountered >= (int)[delayInCentisAfterFrames count])
+                    [delayInCentisAfterFrames addObject:[NSNumber numberWithUnsignedInt: pendingDelayInCentis]];
+
+                pendingDelayInCentis = 0U;
+
                 // read in first line of pixel data
                 BOOL result = [self nextChunk: framesEncountered];
                 
@@ -361,40 +396,28 @@
                         else
                             NSLog(@"opaque"); */
                         
-                        unsigned int delayTimeInCentis = extensionData[2] + (256*extensionData[3]);
-                        
-                        // NSLog(@"delayTimeInCentis = %u", delayTimeInCentis);
+                        pendingDelayInCentis = extensionData[2] + (256*extensionData[3]);
+
+                        // NSLog(@"pendingDelayInCentis = %u", pendingDelayInCentis);
                         // NSLog(@"delayInCentisAfterFrames = %@", delayInCentisAfterFrames);
-                        
+
                         if (transparency)
                             transparentColorIndex = extensionData[4];
                         else
                             transparentColorIndex = -1;
                         
                         // NSLog(@"transparentColorIndex = %i", transparentColorIndex);
-                        
-                        if (framesEncountered != NULL)
-                        {
-                            (*framesEncountered)++; // This is either frames or the frameIndex, depending on whether we've intialized yet
-                            
-                            // NSLog(@"Incrementing framesEncountered! %i", *framesEncountered);
-                            
-                            if (frames==0U || [delayInCentisAfterFrames count] < frames)
-                                [delayInCentisAfterFrames addObject:[NSNumber numberWithUnsignedInt: delayTimeInCentis]];
-                            else
-                            {
-                                // NSLog(@"[delayInCentisAfterFrames count] = %lu and frames = %u", [delayInCentisAfterFrames count], frames);
-                                [delayInCentisAfterFrames replaceObjectAtIndex:*framesEncountered withObject:[NSNumber numberWithUnsignedInt: delayTimeInCentis]];
-                            }
-                        }
-                        
-                        lineWithinFrame = 0;
+                    }
+                    else if (extensionType == PLAINTEXT_EXT_FUNC_CODE)
+                    {
+                        // Any preceding graphics control extension applied to this text, not to the next image.
+                        [self resetGraphicsControl];
                     }
                 }
                 else
                 {
                     @throw [NSException exceptionWithName:NSInternalInconsistencyException
-                            reason:[NSString stringWithFormat:@"gifunlib reported an extension block but would not disclose it."]
+                            reason:[NSString stringWithFormat:@"giflib reported an extension block but would not disclose it."]
                             userInfo:nil];
                 }
                 
@@ -403,7 +426,7 @@
                     if (DGifGetExtensionNext(gifFile, &extensionData) == GIF_ERROR)
                     {
                         @throw [NSException exceptionWithName:NSInternalInconsistencyException
-                                reason:[NSString stringWithFormat:@"gifunlib reported an extension block but would not describe it further."]
+                                reason:[NSString stringWithFormat:@"giflib reported an extension block but would not describe it further."]
                                 userInfo:nil];
                     }
                     
@@ -432,7 +455,7 @@
                 return TRUE;
             case UNDEFINED_RECORD_TYPE:
                 @throw [NSException exceptionWithName:NSInternalInconsistencyException
-                    reason:[NSString stringWithFormat:@"gifunlib returned an error condition"]
+                    reason:[NSString stringWithFormat:@"giflib returned an error condition"]
                     userInfo:nil];
 		}
 	}
@@ -456,9 +479,10 @@
 		}
 		
 		frameIndex = -1;
-		lineWithinFrame = 0; // TODO or is it -1 ?
+		lineWithinFrame = NO_LINE;
 		readingImageData = false;
-		
+        [self resetGraphicsControl];
+
 		// NSLog (@"mallocing…");
 		
 		rasterBits = (unsigned char *) malloc (gifFile->SWidth * sizeof(GifPixelType));
@@ -502,7 +526,7 @@
 		}
 		
 		readingImageData = false;
-		lineWithinFrame = 0; // TODO or is it -1 ?
+		lineWithinFrame = NO_LINE;
 		frameIndex = -1;
 		gifFile = nil;
 		free(rasterBits);
@@ -512,15 +536,21 @@
 
 -(void) reset
 {
-    lineWithinFrame = 0; // TODO or is it -1 ?
+    lineWithinFrame = NO_LINE;
     frameIndex = -1;
-    transparentColorIndex = -1;
-    disposalMethod = 0;
-    
+    [self resetGraphicsControl];
+
     if (mustMaintainTwoDimensionalState)
     {
         twoDimensionalState = [[MemorizedSpiritedArray alloc] initWith:1U Width:width Height:height];
     }
+}
+
+-(void) resetGraphicsControl
+{
+    transparentColorIndex = -1;
+    disposalMethod = 0;
+    pendingDelayInCentis = 0U;
 }
 
 - (BOOL) streamed
@@ -636,9 +666,7 @@
             }
         }
         
-        // A still GIF needn't specify any delay at all.
-        if (f < [delayInCentisAfterFrames count])
-            [result setDelayInCentisTo:[self delayInCentisAfterFrame:f] AfterFrame:f];
+        [result setDelayInCentisTo:[self delayInCentisAfterFrame:f] AfterFrame:f];
     }
     
     return result;

@@ -59,7 +59,7 @@
             }
             
             // GIF delays are in hundredths of a second, but ImageIO expects seconds.
-            NSNumber* delayInSeconds = @([animation delayInCentisAfterFrame:frame] / 100.0);
+            NSNumber* delayInSeconds = @([animation playbackDelayInCentisAfterFrame:frame] / 100.0);
             NSDictionary* frameProperties = @{(__bridge NSString*)kCGImagePropertyGIFDictionary:
                     @{(__bridge NSString*)kCGImagePropertyGIFDelayTime: delayInSeconds,
                       (__bridge NSString*)kCGImagePropertyGIFUnclampedDelayTime: delayInSeconds}};

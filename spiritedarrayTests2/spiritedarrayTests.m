@@ -278,6 +278,287 @@
     [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
 }
 
+- (void)testStillGifWithoutGraphicsControlExtension
+{
+    NSMutableData* gif = [self gifDataWithScreenWidth:4 Height:4];
+    [self appendImageTo:gif Left:0 Top:0 Width:4 Height:4 ColorIndex:1];
+    NSString* path = [self writeGif:gif];
+
+    // Memorizes the image, as happens when a small GIF is opened. Doing that asks for the delay.
+    SpiritedArray* result = [[OptimizedSpiritedArray alloc] initWith:[SpiritedArrayFactory build:path]];
+    XCTAssertEqual(1U, [result frames]);
+    XCTAssertEqual(0U, [result delayInCentisAfterFrame:0]);
+    XCTAssertTrue(SAEqualColorTypes([SpiritedArray white], [result pixelColorAtFrame:0 X:3 Y:3]));
+
+    [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
+}
+
+- (void)testInterlacedStillGifWithoutGraphicsControlExtension
+{
+    // Interlaced rows are stored out of order. For a height of 8, that's rows 0, 4, 2, 6, 1, 3, 5 and 7. These colors
+    // make the top half of the picture black and the bottom half white.
+    const uint8_t storedRowColors[] = {0, 1, 0, 1, 0, 0, 1, 1};
+    const uint8_t* colors = storedRowColors; // blocks can't capture arrays
+
+    NSMutableData* gif = [self gifDataWithScreenWidth:4 Height:8];
+    NSUInteger imageStart = [gif length];
+    [self appendImageTo:gif Left:0 Top:0 Width:4 Height:8 ColorIndexForRow:^uint8_t(uint row)
+    {
+        return colors[row];
+    }];
+    ((uint8_t*)[gif mutableBytes])[imageStart+9] |= 0x40; // the interlace flag, in the image descriptor
+    NSString* path = [self writeGif:gif];
+
+    SpiritedArray* result = [[OptimizedSpiritedArray alloc] initWith:[SpiritedArrayFactory build:path]];
+    XCTAssertEqual(1U, [result frames]);
+    XCTAssertEqual(0U, [result delayInCentisAfterFrame:0]);
+
+    for (uint y=0U; y<8U; y++)
+    {
+        SAColorType expected = y<4U ? [SpiritedArray black] : [SpiritedArray white];
+        XCTAssertTrue(SAEqualColorTypes(expected, [result pixelColorAtFrame:0 X:0 Y:y]), @"wrong color in row %u", y);
+    }
+
+    [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
+}
+
+- (void)testStillGifCanBeOpenedAndSavedAsGif
+{
+    NSMutableData* gif = [self gifDataWithScreenWidth:4 Height:4];
+    [self appendImageTo:gif Left:0 Top:0 Width:4 Height:4 ColorIndex:1];
+    NSString* sourcePath = [self writeGif:gif];
+
+    SAConcreteBounded* bounded = [[SAConcreteBounded alloc] initWith:NSMakeRect(0, 0, 40, 40)];
+    SAViewHelper* viewHelper = [[SAViewHelper alloc] initWith:bounded Path:sourcePath];
+    [viewHelper setTileDrawingStrategy:[SATileDrawingStrategy new]];
+
+    NSString* path = [self pathForTemporaryFileWithPrefix:@"export"];
+    XCTAssertTrue([[GifEncoder new] encodeViewHelper:viewHelper BlurRadius:0 FilePath:path]);
+
+    CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:path], NULL);
+    XCTAssertTrue(source!=NULL);
+
+    if (source==NULL)
+        return;
+
+    XCTAssertEqual((size_t)1, CGImageSourceGetCount(source));
+
+    NSDictionary* properties = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, 0, NULL));
+    XCTAssertEqual(40, [properties[(__bridge NSString*)kCGImagePropertyPixelWidth] intValue]);
+    XCTAssertEqual(40, [properties[(__bridge NSString*)kCGImagePropertyPixelHeight] intValue]);
+
+    CFRelease(source);
+    [[NSFileManager defaultManager] removeItemAtPath:sourcePath error:nil];
+    [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
+}
+
+- (void)testGifFramesAreCountedEvenWithoutGraphicsControlExtensions
+{
+    NSMutableData* gif = [self gifDataWithScreenWidth:4 Height:4];
+    [self appendImageTo:gif Left:0 Top:0 Width:4 Height:4 ColorIndex:1];
+    [self appendGraphicsControlTo:gif DelayInCentis:25];
+    [self appendImageTo:gif Left:0 Top:0 Width:4 Height:4 ColorIndex:0];
+    [self appendImageTo:gif Left:0 Top:0 Width:4 Height:4 ColorIndex:1];
+    NSString* path = [self writeGif:gif];
+
+    SpiritedArray* decoder = [SpiritedArrayFactory build:path];
+    XCTAssertEqual(3U, [decoder frames]);
+
+    // A delay applies only to the image right after it.
+    XCTAssertEqual(0U, [decoder delayInCentisAfterFrame:0]);
+    XCTAssertEqual(25U, [decoder delayInCentisAfterFrame:1]);
+    XCTAssertEqual(0U, [decoder delayInCentisAfterFrame:2]);
+
+    SpiritedArray* result = [[OptimizedSpiritedArray alloc] initWith:decoder];
+    XCTAssertTrue(SAEqualColorTypes([SpiritedArray white], [result pixelColorAtFrame:0 X:0 Y:0]));
+    XCTAssertTrue(SAEqualColorTypes([SpiritedArray black], [result pixelColorAtFrame:1 X:0 Y:0]));
+    XCTAssertTrue(SAEqualColorTypes([SpiritedArray white], [result pixelColorAtFrame:2 X:0 Y:0]));
+    XCTAssertEqual(25U, [result delayInCentisAfterFrame:1]);
+
+    [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
+}
+
+- (void)testGifFramesThatDontFitOnTheScreenAreRejected
+{
+    uint16_t frames[][4] = { // left, top, width, height
+        {0, 0, 4000, 2},
+        {0, 0, 4, 3},
+        {1, 0, 4, 2},
+        {0, 1, 4, 2},
+    };
+
+    for (uint i=0U; i<4U; i++)
+    {
+        NSMutableData* gif = [self gifDataWithScreenWidth:4 Height:2];
+        [self appendImageTo:gif Left:frames[i][0] Top:frames[i][1] Width:frames[i][2] Height:frames[i][3] ColorIndex:1];
+        NSString* path = [self writeGif:gif];
+
+        XCTAssertThrows([SpiritedArrayFactory build:path], @"frame #%u should have been rejected", i);
+
+        [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
+    }
+}
+
+- (void)testReadingBackwardWithinAGifFrameBelowTheTopOfTheScreen
+{
+    NSMutableData* gif = [self gifDataWithScreenWidth:4 Height:6];
+    [self appendImageTo:gif Left:0 Top:2 Width:4 Height:4 ColorIndexForRow:^uint8_t(uint row)
+    {
+        return row % 2U; // black and white stripes
+    }];
+    NSString* path = [self writeGif:gif];
+
+    StreamedGifDecoder* decoder = (StreamedGifDecoder*)[SpiritedArrayFactory build:path];
+    __block uint respools = 0U;
+    [decoder setRespoolHandler:^()
+    {
+        respools++;
+    }];
+
+    // Screen row 4 is the image's row 2.
+    XCTAssertTrue(SAEqualColorTypes([SpiritedArray black], [decoder pixelColorAtFrame:0 X:0 Y:4]));
+    XCTAssertEqual(0U, respools);
+
+    // Going back to the image's row 1 means starting over.
+    XCTAssertTrue(SAEqualColorTypes([SpiritedArray white], [decoder pixelColorAtFrame:0 X:0 Y:3]));
+    XCTAssertEqual(1U, respools);
+
+    [decoder close];
+    [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
+}
+
+- (void)testGifWithoutAnyImagesIsRejected
+{
+    NSString* path = [self writeGif:[self gifDataWithScreenWidth:4 Height:4]];
+
+    XCTAssertThrows([SpiritedArrayFactory build:path]);
+
+    [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
+}
+
+- (void)testZeroDelaysGetADefaultForPlaybackAndExport
+{
+    MemorizedSpiritedArray* msa = [[MemorizedSpiritedArray alloc] initWith:2 Width:4 Height:4];
+    [msa fillWithColor:[SpiritedArray black]];
+    [msa writePixelColorAtFrame:1 X:0 Y:0 Color:[SpiritedArray white]];
+    [msa setDelayInCentisTo:0U AfterFrame:0U];
+    [msa setDelayInCentisTo:25U AfterFrame:1U];
+
+    XCTAssertEqual(0U, [msa delayInCentisAfterFrame:0], @"the recorded delay shouldn't change");
+    XCTAssertEqual(10U, [msa playbackDelayInCentisAfterFrame:0]);
+    XCTAssertEqual(25U, [msa playbackDelayInCentisAfterFrame:1]);
+    XCTAssertEqual(17U, [msa averagePlaybackDelayInCentisBetweenFrames]);
+
+    NSString* path = [self pathForTemporaryFileWithPrefix:@"export"];
+    XCTAssertTrue([[GifEncoder new] encode:msa FilePath:path]);
+
+    CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:path], NULL);
+    XCTAssertTrue(source!=NULL);
+
+    if (source==NULL)
+        return;
+
+    NSDictionary* frameProperties = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, 0, NULL));
+    NSNumber* delay = frameProperties[(__bridge NSString*)kCGImagePropertyGIFDictionary][(__bridge NSString*)kCGImagePropertyGIFUnclampedDelayTime];
+    XCTAssertEqualWithAccuracy(0.1, [delay doubleValue], 0.001);
+
+    CFRelease(source);
+    [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
+}
+
+/** The start of a GIF whose global color table is black, then white. */
+- (NSMutableData*)gifDataWithScreenWidth:(uint16_t)width Height:(uint16_t)height
+{
+    NSMutableData* gif = [NSMutableData dataWithBytes:"GIF89a" length:6];
+    [self appendShortTo:gif Value:width];
+    [self appendShortTo:gif Value:height];
+    const uint8_t rest[] = {0x80, 0, 0,   0, 0, 0,   255, 255, 255};
+    [gif appendBytes:rest length:sizeof(rest)];
+    return gif;
+}
+
+- (void)appendShortTo:(NSMutableData*)gif Value:(uint16_t)value
+{
+    const uint8_t bytes[] = {value & 0xFF, value >> 8}; // little-endian
+    [gif appendBytes:bytes length:sizeof(bytes)];
+}
+
+- (void)appendGraphicsControlTo:(NSMutableData*)gif DelayInCentis:(uint8_t)delayInCentis
+{
+    const uint8_t bytes[] = {0x21, 0xF9, 4, 0, delayInCentis, 0, 0, 0};
+    [gif appendBytes:bytes length:sizeof(bytes)];
+}
+
+/** Appends an image filled with one color. */
+- (void)appendImageTo:(NSMutableData*)gif Left:(uint16_t)left Top:(uint16_t)top Width:(uint16_t)width Height:(uint16_t)height ColorIndex:(uint8_t)colorIndex
+{
+    [self appendImageTo:gif Left:left Top:top Width:width Height:height ColorIndexForRow:^uint8_t(uint row)
+    {
+        return colorIndex;
+    }];
+}
+
+/** Appends an image in which each row is filled with one color. */
+- (void)appendImageTo:(NSMutableData*)gif Left:(uint16_t)left Top:(uint16_t)top Width:(uint16_t)width Height:(uint16_t)height ColorIndexForRow:(uint8_t (^)(uint row))colorIndexForRow
+{
+    [gif appendBytes:"," length:1];
+    [self appendShortTo:gif Value:left];
+    [self appendShortTo:gif Value:top];
+    [self appendShortTo:gif Value:width];
+    [self appendShortTo:gif Value:height];
+    const uint8_t flagsAndMinimumCodeSize[] = {0, 2};
+    [gif appendBytes:flagsAndMinimumCodeSize length:sizeof(flagsAndMinimumCodeSize)];
+
+    // Uncompressed LZW: a clear code before every pixel keeps all codes 3 bits wide.
+    NSMutableData* packed = [NSMutableData data];
+    __block uint32_t buffer = 0U;
+    __block uint bits = 0U;
+
+    void (^appendCode)(uint) = ^(uint code)
+    {
+        buffer |= code << bits;
+
+        for (bits += 3U; bits >= 8U; bits -= 8U)
+        {
+            uint8_t byte = buffer & 0xFF;
+            [packed appendBytes:&byte length:1];
+            buffer >>= 8;
+        }
+    };
+
+    for (uint32_t i=0U; i<(uint32_t)width*height; i++)
+    {
+        appendCode(4U); // clear
+        appendCode(colorIndexForRow(i / width));
+    }
+
+    appendCode(5U); // end of information
+
+    if (bits>0U)
+    {
+        uint8_t byte = buffer & 0xFF;
+        [packed appendBytes:&byte length:1];
+    }
+
+    for (NSUInteger offset=0; offset<[packed length]; offset+=255)
+    {
+        uint8_t blockLength = (uint8_t)MIN((NSUInteger)255, [packed length]-offset);
+        [gif appendBytes:&blockLength length:1];
+        [gif appendBytes:(const uint8_t*)[packed bytes]+offset length:blockLength];
+    }
+
+    [gif appendBytes:"" length:1]; // block terminator
+}
+
+/** Adds the trailer and saves to a temporary file, which the caller should remove. */
+- (NSString*)writeGif:(NSMutableData*)gif
+{
+    [gif appendBytes:";" length:1];
+    NSString* path = [[self pathForTemporaryFileWithPrefix:@"handmade"] stringByAppendingPathExtension:@"gif"];
+    XCTAssertTrue([gif writeToFile:path atomically:YES]);
+    return path;
+}
+
 -(void) dontTestGif
 {
     StreamedGifDecoder *spiritedArrayFromFile = (StreamedGifDecoder*) [SpiritedArrayFactory build:@"spiritedarrayTests2/nyan.gif"];  // TODO unbreak this resource

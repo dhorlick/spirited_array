@@ -27,11 +27,13 @@
     MemorizedSpiritedArray* twoDimensionalState;
     BOOL interlaced;
     NSMutableArray* delayInCentisAfterFrames;
+    /** From a graphics control extension, for the next image. Zero if there wasn't one. */
+    uint pendingDelayInCentis;
 }
 
 /**
- * @param framesEncountered a pointer to an int with which to maintain a running tally, 
- * or NULL if you don't care
+ * @param framesEncountered a pointer to the index of the most recently encountered image, which should start at -1.
+ * Must not be NULL.
  * @return yes, if explicitly terminated
  */
 - (BOOL) nextChunk: (int*) framesEncountered;
