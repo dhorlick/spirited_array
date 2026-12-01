@@ -195,9 +195,10 @@
     XCTAssertTrue(SAEqualColorTypes(filtered5, purple), @"Red filtered against Purple != Purple; it's %@", SADescribeColorType(filtered5)); */
 }
 
-- (void)testGifExportOfMoreThan256Colors
+- (void)testGifExportOfMoreThan256ColorsKeepsFrameDelays
 {
     MemorizedSpiritedArray* msa = [[MemorizedSpiritedArray alloc] initWith:3 Width:32 Height:32];
+    uint delays[3] = {5U, 40U, 300U};
     
     for (uint frame=0U; frame<3U; frame++)
     {
@@ -209,6 +210,8 @@
                 [msa writePixelColorAtFrame:frame X:x Y:y Color:color];
             }
         }
+        
+        [msa setDelayInCentisTo:delays[frame] AfterFrame:frame];
     }
     
     NSString* path = [self pathForTemporaryFileWithPrefix:@"export"];
@@ -221,6 +224,13 @@
         return;
     
     XCTAssertEqual((size_t)3, CGImageSourceGetCount(source));
+
+    for (uint frame=0U; frame<3U; frame++)
+    {
+        NSDictionary* frameProperties = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, frame, NULL));
+        NSNumber* delay = frameProperties[(__bridge NSString*)kCGImagePropertyGIFDictionary][(__bridge NSString*)kCGImagePropertyGIFUnclampedDelayTime];
+        XCTAssertEqualWithAccuracy(delays[frame] / 100.0, [delay doubleValue], 0.001);
+    }
 
     CFRelease(source);
     [[NSFileManager defaultManager] removeItemAtPath:path error:nil];

@@ -14,8 +14,8 @@
 }
 
 /**
- * Attempts to encode and output the animation to a new GIF file. Colors are reduced as necessary to suit
- * the GIF format.
+ * Attempts to encode and output the animation to a new GIF file, preserving the delay after each frame.
+ * Colors are reduced as necessary to suit the GIF format.
  *
  * Returns NO if the file couldn't be written.
  */

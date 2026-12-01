@@ -35,8 +35,14 @@
                 return NO;
             }
             
+            // GIF delays are in hundredths of a second, but ImageIO expects seconds.
+            NSNumber* delayInSeconds = @([designatedSpiritedArray delayInCentisAfterFrame:frame] / 100.0);
+            NSDictionary* frameProperties = @{(__bridge NSString*)kCGImagePropertyGIFDictionary:
+                    @{(__bridge NSString*)kCGImagePropertyGIFDelayTime: delayInSeconds,
+                      (__bridge NSString*)kCGImagePropertyGIFUnclampedDelayTime: delayInSeconds}};
+            
             // ImageIO takes care of reducing colors to fit within GIF's limit of 256.
-            CGImageDestinationAddImage(destination, image, NULL);
+            CGImageDestinationAddImage(destination, image, (__bridge CFDictionaryRef)frameProperties);
             CGImageRelease(image);
         }
     }

@@ -635,6 +635,10 @@
                 [result writePixelColorAtFrame:f X:x Y:y1 Color:[self pixelColorAtFrame:f X:x Y:y0]];
             }
         }
+        
+        // A still GIF needn't specify any delay at all.
+        if (f < [delayInCentisAfterFrames count])
+            [result setDelayInCentisTo:[self delayInCentisAfterFrame:f] AfterFrame:f];
     }
     
     return result;
