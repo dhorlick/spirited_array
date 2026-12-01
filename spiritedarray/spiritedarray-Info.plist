@@ -25,7 +25,7 @@
 	<key>LSMinimumSystemVersion</key>
 	<string>${MACOSX_DEPLOYMENT_TARGET}</string>
 	<key>NSHumanReadableCopyright</key>
-	<string>Copyleft 2018-2024 River Porpoise Software. Source code available under GNU GPLv3 license</string>
+	<string>Copyleft 2018-2026 River Porpoise Software. Source code available under GNU GPLv3 license</string>
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
