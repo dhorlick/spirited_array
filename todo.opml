@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <head>
+    <title>Spirited Array to do</title>
+  </head>
+  <body>
+    <outline text="GIF decoder">
+      <outline text="Malformed Graphics Control Extensions" _note="The decoder reads the extension's bytes without checking that the block exists or is long enough. An empty block gives a NULL pointer, and a short one is read past its end. A crafted file could crash the app, and the load error alert wouldn't catch that. Check the block length before reading it. In StreamedGifDecoder.m, near the GRAPHICS_EXT_FUNC_CODE case of nextChunk:."/>
+      <outline text="Interlaced GIFs with several or smaller frames" _note="Interlacing is read only from the last image and applied to the whole file. unInterlace also reorders rows using the screen's height, even for a frame that covers less. Animations with mixed or partial interlaced frames could come out scrambled. Use each frame's own flag, position and height."/>
+      <outline text="Pixels outside a frame's area, and disposal methods 2 and 3" _note="From reading the code: a pixel outside the current frame is answered from the saved screen state, which exists only if some frame uses disposal method 1. Otherwise it comes out black, not as the background color. Disposal methods 2 and 3 are accepted but do nothing."/>
+      <outline text="Failure to close the file is never detected" _note="close compares the result of DGifCloseFile with D_GIF_ERR_CLOSE_FAILED, which is an error code, but the function returns GIF_OK or GIF_ERROR. The error code comes from its second argument."/>
+      <outline text="The file stays open until close is called" _note="StreamedGifDecoder has no dealloc. If a decoder is released while open, its file handle and row buffer are lost. Also check that UnUpSampler and the other readers close the source when they finish."/>
+    </outline>
+    <outline text="Playback and frame rate">
+      <outline text="Averaged delays lose their fractions" _note="averagePlaybackDelayInCentisBetweenFrames drops the fractional part. With delays of 3 and 4 centiseconds, the preview uses 3, so the animation runs too fast, and the status bar shows about 33.3 f/s instead of about 28.6. Calculate the preview's duration and the rate from the total of all the delays. Affects SAAppDelegate.m (animation duration) and SAViewHelper.m (status text)."/>
+    </outline>
+    <outline text="Exports and file handling">
+      <outline text="Export reads the source file again" _note="From reading the code: an export that isn't trimmed to content builds a new SAViewHelper from the file's path. If the file has changed or been deleted, that can throw outside the open-file error handling, and later reads happen on a background thread. Not reproduced."/>
+    </outline>
+    <outline text="Unused code">
+      <outline text="SAColorTree" _note="branchAtIndex: ignores its index and always returns the first branch, and reduceTo: has no else for one of the eight branches. Nothing calls this class today."/>
+      <outline text="CoreGraphicsRGBADataBackedSpiritedArray" _note="The data copied from the image is never released. Only SAViewHelper's freeze uses it, and nothing calls freeze today."/>
+    </outline>
+    <outline text="Comments to correct">
+      <outline text="SACoreGraphicsConverter.m:23" _note="Says the buffer is filled with an arbitrary gray for a test. It's filled with the frame's actual colors."/>
+      <outline text="SALinePrinterTileDrawingStrategy.m" _note="Two color settings are labeled black but set white (gray 1.0)."/>
+      <outline text="SALightEmittingDiodeTileDrawingStrategy.h" _note="Says both brightness changes are small positive numbers. The edge value is -0.22."/>
+      <outline text="SACrossStitchTileDrawingStrategy.m" _note="Says the shape fails when the corner radius exceeds a rectangle dimension. The limit is half that dimension."/>
+      <outline text="SAMacroblockedBounded.h" _note="Says this project uses block size 8, but its own table also lists 2 and 1."/>
+      <outline text="SpiritedArrayIterator.h" _note="The usage example uses SAPixelType, but nextPixel returns SAColorType."/>
+      <outline text="UnUpSampler.h" _note="The file header says it processes a spirited array iterator. It takes a SpiritedArray."/>
+      <outline text="MemorizedSpiritedArray.m" _note="A TODO says frame delays still need copying. initWithSpiritedArrayIterator: already copies them."/>
+      <outline text="SAMetapixelPalette.h" _note="Says it is a memorized spirited array. It holds one and isn't a subclass."/>
+      <outline text="SAH264AvEncoder.m" _note="Says kCVPixelFormatType_32RGBA is used elsewhere. No other code uses that constant; StreamedH264Decoder.m uses 32BGRA."/>
+      <outline text="SpiritedArray.h" _note="Says web browsers commonly use 0.1 seconds for zero delays. Not verified."/>
+      <outline text="ImageMetapixelPalette.m (a question to answer, not remove)" _note="The TODO asks why bytesPerRow isn't just 4 * width. The formula works out to exactly 4 * width, with no margin."/>
+    </outline>
+    <outline text="Test coverage">
+      <outline text="Missing tests" _note="Nothing covers the open-file error alert, video export, the NULL check in nextChunk:, or the minimum tile size for tiny exports."/>
+    </outline>
+  </body>
+</opml>

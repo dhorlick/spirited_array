@@ -124,6 +124,7 @@
                     [self.tileWidthSlider setHidden:NO];
                     [self.tileHeightSlider setHidden:NO];
                     [self.lockIcon setHidden:NO];
+                    [self.lockIcon setTitle:@"🔒"]; // A newly opened file starts with the sliders locked together.
 					
 					[SAAppDelegate uncheckAllBut:_radius0 In:self->_blur];
                     
@@ -388,8 +389,9 @@
         
         // Otherwise, setting one tile dimension would overwrite the other.
         exportViewHelper.resizeTileWidthAndHeightTogether = NO;
-        exportViewHelper.desiredTileWidth = tileFootprintCorrectionFactor*self.viewHelper.desiredTileWidth;
-        exportViewHelper.desiredTileHeight = tileFootprintCorrectionFactor*self.viewHelper.desiredTileHeight;
+        // A very small export could otherwise shrink a tile to nothing, and the resampler divides by the tile size.
+        exportViewHelper.desiredTileWidth = MAX(1.0f, tileFootprintCorrectionFactor*self.viewHelper.desiredTileWidth);
+        exportViewHelper.desiredTileHeight = MAX(1.0f, tileFootprintCorrectionFactor*self.viewHelper.desiredTileHeight);
     }
     
     return exportViewHelper;

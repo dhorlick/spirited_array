@@ -427,6 +427,31 @@
     [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
 }
 
+- (void)testReadingBackToAnEarlierGifFrameWithADifferentArea
+{
+    NSMutableData* gif = [self gifDataWithScreenWidth:4 Height:4];
+    [self appendImageTo:gif Left:0 Top:0 Width:4 Height:4 ColorIndex:1]; // white, over the whole screen
+    [self appendImageTo:gif Left:2 Top:2 Width:2 Height:2 ColorIndex:0]; // black, in the bottom right corner
+    NSString* path = [self writeGif:gif];
+
+    StreamedGifDecoder* decoder = (StreamedGifDecoder*)[SpiritedArrayFactory build:path];
+    __block uint respools = 0U;
+    [decoder setRespoolHandler:^()
+    {
+        respools++;
+    }];
+
+    XCTAssertTrue(SAEqualColorTypes([SpiritedArray black], [decoder pixelColorAtFrame:1 X:3 Y:3]));
+    XCTAssertEqual(0U, respools);
+
+    // The second frame doesn't cover this pixel, so checking against its area would give the wrong answer.
+    XCTAssertTrue(SAEqualColorTypes([SpiritedArray white], [decoder pixelColorAtFrame:0 X:0 Y:0]));
+    XCTAssertEqual(1U, respools);
+
+    [decoder close];
+    [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
+}
+
 - (void)testGifWithoutAnyImagesIsRejected
 {
     NSString* path = [self writeGif:[self gifDataWithScreenWidth:4 Height:4]];

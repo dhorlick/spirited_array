@@ -81,6 +81,10 @@ static const int NO_LINE = -1;
 
 - (SAColorType) pixelColorAtFrame:(uint)requestedFrameIndex X:(uint)requestedX Y:(uint)requestedY
 {
+    // Going back has to happen first. Otherwise, the pixel would be checked against the area of a later frame.
+    if ([self mustRespoolFor:requestedFrameIndex Y:requestedY])
+        [self respool];
+
     while (frameIndex < requestedFrameIndex || !readingImageData)
 	{
         [self openIfNecessary];
@@ -151,7 +155,7 @@ static const int NO_LINE = -1;
     }
     
     // if (colorIndex>pow(2,colorMap->ColorCount))
-    if (colorIndex>colorMap->ColorCount)
+    if (colorIndex>=colorMap->ColorCount)
     {
         /*
          @throw [NSException exceptionWithName:NSInternalInconsistencyException
@@ -189,24 +193,13 @@ static const int NO_LINE = -1;
         // NSLog(@"lineWithinFrame = %i", lineWithinFrame);
     }
     
-    // lineWithinFrame counts from the top of the image, but requestedY counts from the top of the screen.
-    if (gifFile!=nil && (frameIndex > requestedFrameIndex
-        || (frameIndex==requestedFrameIndex && lineWithinFrame > (int)requestedY - gifFile->Image.Top)))
+    if ([self mustRespoolFor:requestedFrameIndex Y:requestedY])
 	{
 		// need to respool GIF
 		// NSLog (@"respooling GIF for REQUEST of (%u, %u) of frame %u when frameIndex = %u and lineWithinFrame = %u", requestedX, requestedY, requestedFrameIndex, frameIndex, lineWithinFrame);
 		
-		int errorCode;
-		DGifCloseFile(gifFile, &errorCode);
-		gifFile = nil;
+        [self respool];
 		// NSLog (@"respooled");
-        
-        [self reset];
-        
-        if (respoolHandler != nil)
-        {
-            respoolHandler();
-        }
 	}
 	
 	[self openIfNecessary];
@@ -226,6 +219,36 @@ static const int NO_LINE = -1;
 	}
     
     return rasterBits[requestedX-gifFile->Image.Left];
+}
+
+/**
+ * Whether the requested pixel is behind the current position in the file, so reaching it means starting over.
+ * Rows above the requested image can't be behind the current position, because they're never read.
+ */
+- (BOOL) mustRespoolFor:(uint)requestedFrameIndex Y:(uint)requestedY
+{
+    if (gifFile==nil)
+        return NO;
+
+    // frameIndex is -1 until the first image is reached, so compare as signed.
+    if (frameIndex > (int)requestedFrameIndex)
+        return YES;
+
+    // lineWithinFrame counts from the top of the image, but requestedY counts from the top of the screen.
+    int requestedLine = (int)requestedY - gifFile->Image.Top;
+    return frameIndex==(int)requestedFrameIndex && requestedLine>=0 && lineWithinFrame > requestedLine;
+}
+
+/** Starts over from the beginning of the file. Closing it also frees the buffer for lines of pixels. */
+- (void) respool
+{
+    [self close];
+    [self reset];
+
+    if (respoolHandler != nil)
+    {
+        respoolHandler();
+    }
 }
 
 - (BOOL) nextChunk: (int*) framesEncountered
@@ -432,12 +455,7 @@ static const int NO_LINE = -1;
                     
                     if (extensionData!=NULL)							
                     {
-                        int i=0;
-                        while (((void *)extensionData[i])!=NULL)
-                        {
-                            // NSLog(@"extensionData = %X", extensionData[i]);
-                            i++;
-                        }
+                        // NSLog(@"extensionData = %X", extensionData[0]);
                         
                         // NSLog(@"******************");
                         
