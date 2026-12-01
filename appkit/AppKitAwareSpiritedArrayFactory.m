@@ -18,7 +18,9 @@
  */
 +(SpiritedArray *) buildFromStillImage:(NSString *)imageFileName
 {
-    CGImageRef cgImage = [[NSBitmapImageRep imageRepWithContentsOfFile:imageFileName] CGImage];
+    // Not +imageRepWithContentsOfFile:, which is inherited from NSImageRep and typed as one, so it lacks -CGImage.
+    NSBitmapImageRep* imageRep = [NSBitmapImageRep imageRepWithData:[NSData dataWithContentsOfFile:imageFileName]];
+    CGImageRef cgImage = [imageRep CGImage];
     if (cgImage == NULL)
     {
         @throw [NSException exceptionWithName:@"Can't open image file" reason:[NSString stringWithFormat:@"Attempt to open %@ failed.", imageFileName] userInfo: nil];
