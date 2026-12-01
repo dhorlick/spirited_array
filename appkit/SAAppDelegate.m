@@ -124,7 +124,7 @@
                     [self.tileWidthSlider setHidden:NO];
                     [self.tileHeightSlider setHidden:NO];
                     [self.lockIcon setHidden:NO];
-                    [self.lockIcon setTitle:@"🔒"]; // A newly opened file starts with the sliders locked together.
+                    [self showLockIconLocked:YES]; // A newly opened file starts with the sliders locked together.
 					
 					[SAAppDelegate uncheckAllBut:_radius0 In:self->_blur];
                     
@@ -605,14 +605,28 @@
 {
     if (!self.viewHelper.resizeTileWidthAndHeightTogether)
     {
-        [self.lockIcon setTitle:@"🔒"];
+        [self showLockIconLocked:YES];
         self.viewHelper.resizeTileWidthAndHeightTogether = true;
     }
     else
     {
-        [self.lockIcon setTitle:@"🔓"];
+        [self showLockIconLocked:NO];
         self.viewHelper.resizeTileWidthAndHeightTogether = false;
     }
+}
+
+/**
+ * Draws the padlock as a system symbol, which is a single color and shows clearly whether the shackle is closed.
+ * The emoji in the XIB is replaced.
+ */
+-(void) showLockIconLocked:(BOOL)locked
+{
+    NSString* symbolName = locked ? @"lock.fill" : @"lock.open.fill";
+    NSString* description = locked ? @"Tile width and height locked together" : @"Tile width and height unlocked";
+
+    [self.lockIcon setTitle:@""];
+    [self.lockIcon setImage:[NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:description]];
+    [self.lockIcon setImagePosition:NSImageOnly];
 }
 
 @end
