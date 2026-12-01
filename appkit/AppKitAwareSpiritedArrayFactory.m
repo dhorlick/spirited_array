@@ -12,13 +12,10 @@
 @implementation AppKitAwareSpiritedArrayFactory
 
 /**
- * PNG's come in many pixel formats (indexed, grayscale, RGB, RGBA, 16 bits per channel, etc.), so rather
- * than interpreting the encoded bytes ourselves, we let Core Graphics draw the image into a bitmap with a
- * layout that we choose. Transparent areas end up composited over black.
+ * Has Core Graphics draw the image into a bitmap. Transparent areas end up composited over black.
  */
 +(SpiritedArray *) buildFromStillImage:(NSString *)imageFileName
 {
-    // Not +imageRepWithContentsOfFile:, which is inherited from NSImageRep and typed as one, so it lacks -CGImage.
     NSBitmapImageRep* imageRep = [NSBitmapImageRep imageRepWithData:[NSData dataWithContentsOfFile:imageFileName]];
     CGImageRef cgImage = [imageRep CGImage];
     if (cgImage == NULL)
