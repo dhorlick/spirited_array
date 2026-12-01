@@ -194,7 +194,7 @@
             SALayer* layer = (SALayer*)(self->_view.layer);
             
             GifEncoder* encoder = [GifEncoder new];
-            if (![encoder encodeViewHelper:[self makeExportViewHelper] BlurRadius:layer.blurRadius FilePath:fileName])
+            if (![encoder encodeViewHelper:[self makeExportViewHelperWithPresetBlockSize:1U TrimmedBlockSize:1U] BlurRadius:layer.blurRadius FilePath:fileName])
             {
                 NSAlert *alert = [[NSAlert alloc] init];
                 [alert addButtonWithTitle:@"OK"];
@@ -300,29 +300,54 @@
     
     self.videoExportSettingsController.initialWidthInPixels = macroblocked.bounds.size.width;
     self.videoExportSettingsController.initialHeightInPixels = macroblocked.bounds.size.height;
-    self.videoExportSettingsController.videoExportSettings.widthInPixels = [NSNumber numberWithFloat: macroblocked.bounds.size.width];
-    self.videoExportSettingsController.videoExportSettings.heightInPixels = [NSNumber numberWithFloat: macroblocked.bounds.size.height];
     
-    [self.videoExportSettingsController.dimensionsRadioButtonMatrix selectCellWithTag:0];
+    // Hold on to what's on screen now, so a trimmed export matches the dimensions shown, even if the window changes.
+    trimmedContent = [self.viewHelper obtainSpiritedArray];
+    trimmedTileWidth = self.viewHelper.desiredTileWidth;
+    trimmedTileHeight = self.viewHelper.desiredTileHeight;
+    self.videoExportSettingsController.trimmedWidthInPixels = [trimmedContent width] * trimmedTileWidth;
+    self.videoExportSettingsController.trimmedHeightInPixels = [trimmedContent height] * trimmedTileHeight;
+    
+    [self.videoExportSettingsController selectDefaultDimensions];
 }
 
-/** Creates a view helper that renders at the dimensions chosen in the export settings view. */
--(SAViewHelper*)makeExportViewHelper
+/**
+ * Creates a view helper that renders at the dimensions chosen in the export settings view.
+ * Dimensions are rounded up to a multiple of the block size.
+ */
+-(SAViewHelper*)makeExportViewHelperWithPresetBlockSize:(uint)presetBlockSize TrimmedBlockSize:(uint)trimmedBlockSize
 {
-    float tileFootprintCorrectionFactor = [self leastUpheavalTileFootprintCorrectionFactor];
+    BOOL trimmed = [self.videoExportSettingsController isTrimmedToContent];
+    uint blockSize = trimmed ? trimmedBlockSize : presetBlockSize;
     
     NSRect rect = NSMakeRect(0, 0,
         [self.videoExportSettingsController.videoExportSettings.widthInPixels unsignedIntValue],
         [self.videoExportSettingsController.videoExportSettings.heightInPixels unsignedIntValue]);
     
-    SAViewHelper* exportViewHelper = [[SAViewHelper alloc] initWith:[[SAConcreteBounded alloc] initWith:rect]
-                                                               Path:[self.viewHelper spiritedArraySourceFilePath]];
-    [exportViewHelper setTileDrawingStrategy:[self.viewHelper tileDrawingStrategy]];
+    SAMacroblockedBounded* bounded = [[SAMacroblockedBounded alloc] initWithBounded:[[SAConcreteBounded alloc] initWith:rect]
+                                                               AndMacroblockOfWidth:blockSize AndHeight:blockSize];
     
-    // Otherwise, setting one tile dimension would overwrite the other.
-    exportViewHelper.resizeTileWidthAndHeightTogether = NO;
-    exportViewHelper.desiredTileWidth = tileFootprintCorrectionFactor*self.viewHelper.desiredTileWidth;
-    exportViewHelper.desiredTileHeight = tileFootprintCorrectionFactor*self.viewHelper.desiredTileHeight;
+    SAViewHelper* exportViewHelper;
+    
+    if (trimmed)
+    {
+        // No resampling or tile resizing: the picture has to be exactly what was measured.
+        exportViewHelper = [[SAViewHelper alloc] initWith:bounded Content:trimmedContent
+                                                TileWidth:trimmedTileWidth TileHeight:trimmedTileHeight];
+        [exportViewHelper setTileDrawingStrategy:[self.viewHelper tileDrawingStrategy]];
+    }
+    else
+    {
+        float tileFootprintCorrectionFactor = [self leastUpheavalTileFootprintCorrectionFactor];
+        
+        exportViewHelper = [[SAViewHelper alloc] initWith:bounded Path:[self.viewHelper spiritedArraySourceFilePath]];
+        [exportViewHelper setTileDrawingStrategy:[self.viewHelper tileDrawingStrategy]];
+        
+        // Otherwise, setting one tile dimension would overwrite the other.
+        exportViewHelper.resizeTileWidthAndHeightTogether = NO;
+        exportViewHelper.desiredTileWidth = tileFootprintCorrectionFactor*self.viewHelper.desiredTileWidth;
+        exportViewHelper.desiredTileHeight = tileFootprintCorrectionFactor*self.viewHelper.desiredTileHeight;
+    }
     
     return exportViewHelper;
 }
@@ -339,11 +364,11 @@
      {
 		 if (returnCode == NSModalResponseOK)
          {
-             float tileFootprintCorrectionFactor = [self leastUpheavalTileFootprintCorrectionFactor];
 			 SALayer* layer = (SALayer*)(self->_view.layer);
              
              SAH264AvEncoder* encoder = [SAH264AvEncoder new];
-             [encoder encode:[self.viewHelper spiritedArraySourceFilePath] TileDrawingStrategy:[self.viewHelper tileDrawingStrategy] WidthInPixels:[self.videoExportSettingsController.videoExportSettings.widthInPixels unsignedIntValue] HeightInPixels:[self.videoExportSettingsController.videoExportSettings.heightInPixels unsignedIntValue] TileWidthInPixels:tileFootprintCorrectionFactor*self.viewHelper.desiredTileWidth TileHeightInPixels:tileFootprintCorrectionFactor*self.viewHelper.desiredTileHeight BlurRadius:layer.blurRadius Url:[panel URL] QuicktimeContainer:NO];
+             // H.264 video needs even dimensions. Other than when trimming, round to whole 8-pixel blocks.
+             [encoder encodeViewHelper:[self makeExportViewHelperWithPresetBlockSize:8U TrimmedBlockSize:2U] BlurRadius:layer.blurRadius Url:[panel URL] QuicktimeContainer:NO];
          }
      }
      ];
@@ -362,11 +387,11 @@
      {
 		 if (returnCode == NSModalResponseOK)
          {
-             float tileFootprintCorrectionFactor = [self leastUpheavalTileFootprintCorrectionFactor];
 			 SALayer* layer = (SALayer*)(self->_view.layer);
              
              SAH264AvEncoder* encoder = [SAH264AvEncoder new];
-			 [encoder encode:[self.viewHelper spiritedArraySourceFilePath] TileDrawingStrategy:[self.viewHelper tileDrawingStrategy] WidthInPixels:[self.videoExportSettingsController.videoExportSettings.widthInPixels unsignedIntValue] HeightInPixels:[self.videoExportSettingsController.videoExportSettings.heightInPixels unsignedIntValue] TileWidthInPixels:tileFootprintCorrectionFactor*self.viewHelper.desiredTileWidth TileHeightInPixels:tileFootprintCorrectionFactor*self.viewHelper.desiredTileHeight BlurRadius:layer.blurRadius Url:[panel URL] QuicktimeContainer:YES];
+			 // H.264 video needs even dimensions. Other than when trimming, round to whole 8-pixel blocks.
+			 [encoder encodeViewHelper:[self makeExportViewHelperWithPresetBlockSize:8U TrimmedBlockSize:2U] BlurRadius:layer.blurRadius Url:[panel URL] QuicktimeContainer:YES];
          }
      }
      ];

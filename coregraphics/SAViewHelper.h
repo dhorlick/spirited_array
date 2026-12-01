@@ -34,6 +34,12 @@
 
 -(id)initWith:(NSObject*)designatedBounded Path:(NSString*) designatedSpiritedArraySourceFilePath;
 
+/**
+ * Draws an already-sampled grid, as-is. The other initializer samples the source file to suit the bounds, so the grid
+ * it ends up with can differ from the one on screen, even at a size that ought to fit that grid exactly.
+ */
+-(id)initWith:(NSObject*)designatedBounded Content:(SpiritedArray*)designatedContent TileWidth:(uint)designatedTileWidth TileHeight:(uint)designatedTileHeight;
+
 -(NSString*) spiritedArraySourceFilePath;
 -(void) setSpiritedArraySourceFilePath: (NSString*)setSpiritedArraySourceFilePath;
 

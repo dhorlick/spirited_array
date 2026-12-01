@@ -350,11 +350,11 @@
         </customObject>
         <customObject id="420" customClass="NSFontManager"/>
         <customView id="nJ8-TI-Hsp" userLabel="exportSettingsView">
-            <rect key="frame" x="0.0" y="0.0" width="377" height="183"/>
+            <rect key="frame" x="0.0" y="0.0" width="377" height="203"/>
             <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
             <subviews>
                 <matrix verticalHuggingPriority="750" fixedFrame="YES" allowsEmptySelection="NO" autorecalculatesCellSize="YES" translatesAutoresizingMaskIntoConstraints="NO" id="FMj-ea-6IQ">
-                    <rect key="frame" x="20" y="45" width="337" height="118"/>
+                    <rect key="frame" x="20" y="45" width="337" height="138"/>
                     <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                     <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
                     <size key="cellSize" width="321" height="18"/>
@@ -365,7 +365,14 @@
                     </buttonCell>
                     <cells>
                         <column>
-                            <buttonCell type="radio" title="more-or-less window size" imagePosition="left" alignment="left" state="on" inset="2" id="b7D-h3-jxo">
+                            <buttonCell type="radio" title="trimmed to content" imagePosition="left" alignment="left" state="on" tag="6" inset="2" id="Tr6-mC-nt1">
+                                <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+                                <font key="font" metaFont="system"/>
+                                <connections>
+                                    <action selector="doExportDimensionsTrimmedToContent:" target="ZXz-AX-ooX" id="Tr6-aC-nt2"/>
+                                </connections>
+                            </buttonCell>
+                            <buttonCell type="radio" title="more-or-less window size" imagePosition="left" alignment="left" inset="2" id="b7D-h3-jxo">
                                 <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
                                 <font key="font" metaFont="system"/>
                             </buttonCell>

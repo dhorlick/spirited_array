@@ -17,6 +17,11 @@
 @interface SAAppDelegate : NSObject <NSApplicationDelegate>
 {
     BOOL inaugural;
+
+    // The on-screen picture, as of when the export panel was presented.
+    SpiritedArray* trimmedContent;
+    uint trimmedTileWidth;
+    uint trimmedTileHeight;
 }
 @property IBOutlet SAViewHelper* viewHelper; // TODO make this readonly?
 @property (getter=desiredTileWidth, setter=setDesiredTileWidth:) IBOutlet NSNumber* desiredTileWidth;

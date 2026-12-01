@@ -8,13 +8,10 @@
 
 #import "SAH264AvEncoder.h"
 #import <AVFoundation/AVFoundation.h>
-#import "SATileDrawingStrategy.h"
-#import "SAMacroblockedBounded.h"
-#import "SAConcreteBounded.h"
 
 @implementation SAH264AvEncoder
 
--(void) encode:(NSString*)spiritedArraySourceFilePath TileDrawingStrategy:tileDrawingStrategy WidthInPixels:(uint)widthInPixels HeightInPixels:(uint)heightInPixels TileWidthInPixels:(uint)tileWidthInPixels TileHeightInPixels:(uint)tileHeightInPixels BlurRadius:(uint)blurRadius Url:(NSURL*)url QuicktimeContainer:(BOOL)quicktimeContainer
+-(void) encodeViewHelper:(SAViewHelper*)h264ViewHelper BlurRadius:(uint)blurRadius Url:(NSURL*)url QuicktimeContainer:(BOOL)quicktimeContainer
 {
 	NSFileManager *fileManager = [NSFileManager defaultManager];
 	if ([fileManager fileExistsAtPath:url.path]) {
@@ -26,25 +23,6 @@
 	}
 	
 	// borrowed liberally from http://stackoverflow.com/questions/3741323/how-do-i-export-uiimage-array-as-a-movie/3742212#3742212 and http://www.codegod.com/AVAssetWriterInputPixelBufferAdaptor-use-to-append-QID1296437.aspx :
-    
-    NSRect rect;
-    rect.origin.x    = 0;
-    rect.origin.y    = 0;
-    rect.size.width  = widthInPixels;
-    rect.size.height = heightInPixels;
-    
-    SAConcreteBounded* concreteBounded = [[SAConcreteBounded alloc] initWith: rect];
-    
-    SAMacroblockedBounded* replacementBounded = [[SAMacroblockedBounded alloc] initWithBounded:concreteBounded AndMacroblockOfWidth:8U AndHeight:8U];
-    // NSLog(@"replacementBounded = %@", replacementBounded);
-    
-    SAViewHelper* h264ViewHelper = [[SAViewHelper alloc] initWith:replacementBounded Path:spiritedArraySourceFilePath];
-    [h264ViewHelper setTileDrawingStrategy:tileDrawingStrategy];
-    h264ViewHelper.desiredTileWidth = tileWidthInPixels;
-    h264ViewHelper.desiredTileHeight = tileHeightInPixels;
-    
-    // NSLog(@"newBounded = %@", [h264ViewHelper bounded]);
-    // NSLog(@"    (width=%f, height=%f)", [h264ViewHelper bounds].size.width, [h264ViewHelper bounds].size.height);
     
     CGSize frameSize = {[h264ViewHelper bounds].size.width, [h264ViewHelper bounds].size.height};
     
@@ -89,8 +67,6 @@
     CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
     
     size_t bitsPerComponent = 8;
-    size_t bytesPerPixel    = 4;
-    size_t bytesPerRow      = frameSize.width * bytesPerPixel;
     
     __block int time = 0;
     __block uint frame = 0U;
@@ -114,32 +90,18 @@
                 void *pxdata = CVPixelBufferGetBaseAddress(pxbuffer);
                 NSParameterAssert(pxdata != NULL);
                 
-                CGContextRef context = CGBitmapContextCreate(pxdata, frameSize.width, frameSize.height, bitsPerComponent, bytesPerRow, colorSpace, kCGImageAlphaNoneSkipFirst);
-                
-                [h264ViewHelper drawRect:CGRectMake(0, 0, frameSize.width, frameSize.height) Context:context Frame: frame];
+                // Core Video may pad each row, so ask for the row length instead of assuming it.
+                CGContextRef context = CGBitmapContextCreate(pxdata, frameSize.width, frameSize.height, bitsPerComponent, CVPixelBufferGetBytesPerRow(pxbuffer), colorSpace, kCGImageAlphaNoneSkipFirst);
                 NSParameterAssert(context);
-				
-				if (blurRadius != 0)
-				{
-					// Convert the CGContextRef to a CGImageRef
-					CGImageRef cgImage = CGBitmapContextCreateImage(context);
-
-					// Create a CIImage from the CGImage
-					CIImage *ciImage = [CIImage imageWithCGImage:cgImage];
-
-					// Apply a CIFilter
-					CIFilter *blurFilter = [CIFilter filterWithName:@"CIGaussianBlur"];
-					[blurFilter setDefaults];
-					[blurFilter setValue:ciImage forKey:kCIInputImageKey];
-					[blurFilter setValue: [NSNumber numberWithFloat:blurRadius] forKey:@"inputRadius"];
-					CIImage *filteredImage = [blurFilter outputImage];
-
-					// Render the filtered CIImage back into the pixel buffer
-					CIContext *ciContext = [CIContext contextWithOptions:nil];
-					[ciContext render:filteredImage toCVPixelBuffer:pxbuffer];
-
-				}
-				
+                
+                @autoreleasepool
+                {
+                    CGImageRef image = [h264ViewHelper createImageOfFrame:frame BlurRadius:blurRadius];
+                    NSParameterAssert(image);
+                    CGContextDrawImage(context, CGRectMake(0, 0, frameSize.width, frameSize.height), image);
+                    CGImageRelease(image);
+                }
+                
                 CVPixelBufferUnlockBaseAddress(pxbuffer, 0);
                 
                 CVPixelBufferRef buffer = (CVPixelBufferRef)pxbuffer;
