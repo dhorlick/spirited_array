@@ -41,6 +41,10 @@
 -(void)drawRect:(NSRect)dirtyRect Context:(CGContextRef)context Frame: (uint)frame;
 -(MemorizedSpiritedArray*) freeze;
 
+/** Renders a frame at the size of the bounds, blurred if blurRadius is nonzero. The caller must release the result. */
+-(CGImageRef) createImageOfFrame:(uint)frame BlurRadius:(float)blurRadius CF_RETURNS_RETAINED;
+
+-(SpiritedArray*) obtainSpiritedArray;
 -(SpiritedArray*) content;
 -(SpiritedArray*) tileContent;
 -(void) setTileDrawingStrategy: (SATileDrawingStrategy*) designatedTileDrawingStrategy;

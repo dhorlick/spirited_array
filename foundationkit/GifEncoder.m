@@ -8,13 +8,36 @@
 
 #import "GifEncoder.h"
 #import "SACoreGraphicsConverter.h"
+#import "SAViewHelper.h"
 #import <ImageIO/ImageIO.h>
 
 @implementation GifEncoder
 
 -(BOOL) encode: (SpiritedArray*) designatedSpiritedArray FilePath: (NSString*)designatedFilePath
 {
-    uint frames = [designatedSpiritedArray frames];
+    return [self encodeAnimation:designatedSpiritedArray FilePath:designatedFilePath ImageForFrame:^CGImageRef(uint frame)
+        {
+            return [SACoreGraphicsConverter convertToCoreGraphicsImage:designatedSpiritedArray Frame:frame];
+        }];
+}
+
+-(BOOL) encodeViewHelper: (SAViewHelper*) viewHelper BlurRadius: (float)blurRadius FilePath: (NSString*)designatedFilePath
+{
+    if ([viewHelper bounds].size.width < 1 || [viewHelper bounds].size.height < 1)
+        return NO;
+    
+    return [self encodeAnimation:[viewHelper obtainSpiritedArray] FilePath:designatedFilePath ImageForFrame:^CGImageRef(uint frame)
+        {
+            return [viewHelper createImageOfFrame:frame BlurRadius:blurRadius];
+        }];
+}
+
+/**
+ * The animation supplies the frame count and delays. imageForFrameFn must return a retained image.
+ */
+-(BOOL) encodeAnimation: (SpiritedArray*) animation FilePath: (NSString*)designatedFilePath ImageForFrame: (CGImageRef (^)(uint frame))imageForFrameFn
+{
+    uint frames = [animation frames];
     
     CGImageDestinationRef destination = CGImageDestinationCreateWithURL(
             (__bridge CFURLRef)[NSURL fileURLWithPath:designatedFilePath],
@@ -27,7 +50,7 @@
     {
         @autoreleasepool
         {
-            CGImageRef image = [SACoreGraphicsConverter convertToCoreGraphicsImage:designatedSpiritedArray Frame:frame];
+            CGImageRef image = imageForFrameFn(frame);
             
             if (image==NULL)
             {
@@ -36,7 +59,7 @@
             }
             
             // GIF delays are in hundredths of a second, but ImageIO expects seconds.
-            NSNumber* delayInSeconds = @([designatedSpiritedArray delayInCentisAfterFrame:frame] / 100.0);
+            NSNumber* delayInSeconds = @([animation delayInCentisAfterFrame:frame] / 100.0);
             NSDictionary* frameProperties = @{(__bridge NSString*)kCGImagePropertyGIFDictionary:
                     @{(__bridge NSString*)kCGImagePropertyGIFDelayTime: delayInSeconds,
                       (__bridge NSString*)kCGImagePropertyGIFUnclampedDelayTime: delayInSeconds}};

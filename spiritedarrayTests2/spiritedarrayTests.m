@@ -13,6 +13,9 @@
 #import "OptimizedSpiritedArray.h"
 #import "StreamedGifDecoder.h"
 #import "GifEncoder.h"
+#import "SAViewHelper.h"
+#import "SAConcreteBounded.h"
+#import "SATileDrawingStrategy.h"
 #import <ImageIO/ImageIO.h>
 #import "SpiritedArrayFactory.h"
 #import "AppKitAwareSpiritedArrayFactory.h"
@@ -233,6 +236,45 @@
     }
 
     CFRelease(source);
+    [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
+}
+
+- (void)testGifExportFramedAndBlurred
+{
+    MemorizedSpiritedArray* msa = [[MemorizedSpiritedArray alloc] initWith:2 Width:8 Height:8];
+    
+    for (uint frame=0U; frame<2U; frame++)
+    {
+        [msa fillWithColor:[SpiritedArray black]];
+        [msa writePixelColorAtFrame:frame X:frame Y:0 Color:(SAColorType){255, 0, 0}];
+        [msa setDelayInCentisTo:10U AfterFrame:frame];
+    }
+    
+    NSString* sourcePath = [self pathForTemporaryFileWithPrefix:@"source"];
+    sourcePath = [sourcePath stringByAppendingPathExtension:@"gif"];
+    XCTAssertTrue([[GifEncoder new] encode:msa FilePath:sourcePath]);
+    
+    SAConcreteBounded* bounded = [[SAConcreteBounded alloc] initWith:NSMakeRect(0, 0, 321, 183)];
+    SAViewHelper* viewHelper = [[SAViewHelper alloc] initWith:bounded Path:sourcePath];
+    [viewHelper setTileDrawingStrategy:[SATileDrawingStrategy new]];
+    
+    NSString* path = [self pathForTemporaryFileWithPrefix:@"export"];
+    XCTAssertTrue([[GifEncoder new] encodeViewHelper:viewHelper BlurRadius:3 FilePath:path]);
+    
+    CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:path], NULL);
+    XCTAssertTrue(source!=NULL);
+    
+    if (source==NULL)
+        return;
+    
+    XCTAssertEqual((size_t)2, CGImageSourceGetCount(source));
+    
+    NSDictionary* properties = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, 0, NULL));
+    XCTAssertEqual(321, [properties[(__bridge NSString*)kCGImagePropertyPixelWidth] intValue]);
+    XCTAssertEqual(183, [properties[(__bridge NSString*)kCGImagePropertyPixelHeight] intValue]);
+    
+    CFRelease(source);
+    [[NSFileManager defaultManager] removeItemAtPath:sourcePath error:nil];
     [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
 }
 
