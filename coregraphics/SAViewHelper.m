@@ -16,6 +16,7 @@
 #import "SALightEmittingDiodeTileDrawingStrategy.h"
 #import "AppKitAwareSpiritedArrayFactory.h"
 #import "CoreGraphicsRGBADataBackedSpiritedArray.h"
+#import <CoreImage/CoreImage.h>
 #import <math.h>
 
 @implementation SAViewHelper
@@ -144,6 +145,39 @@
         
         CGContextTranslateCTM(context, -shiftX, -shiftY);
     }
+}
+
+-(CGImageRef) createImageOfFrame:(uint)frame BlurRadius:(float)blurRadius
+{
+    size_t width = [self bounds].size.width;
+    size_t height = [self bounds].size.height;
+    
+    CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
+    CGContextRef context = CGBitmapContextCreate(NULL, width, height, 8, 0, colorSpace, (CGBitmapInfo)kCGImageAlphaNoneSkipLast);
+    CGColorSpaceRelease(colorSpace);
+    
+    if (context==NULL)
+        return NULL;
+    
+    [self drawRect:CGRectMake(0, 0, width, height) Context:context Frame:frame];
+    CGImageRef image = CGBitmapContextCreateImage(context);
+    CGContextRelease(context);
+    
+    if (image==NULL || blurRadius==0)
+        return image;
+    
+    CIImage* unblurred = [CIImage imageWithCGImage:image];
+    
+    CIFilter* blurFilter = [CIFilter filterWithName:@"CIGaussianBlur"];
+    [blurFilter setDefaults];
+    // Clamping keeps the blur from fading out to transparency around the edges.
+    [blurFilter setValue:[unblurred imageByClampingToExtent] forKey:kCIInputImageKey];
+    [blurFilter setValue:@(blurRadius) forKey:kCIInputRadiusKey];
+    
+    CGImageRef blurred = [[CIContext contextWithOptions:nil] createCGImage:[blurFilter outputImage] fromRect:[unblurred extent]];
+    CGImageRelease(image);
+    
+    return blurred;
 }
 
 -(NSString*) spiritedArraySourceFilePath

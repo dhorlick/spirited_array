@@ -17,6 +17,7 @@
 #import "SAGraphPaperTileDrawingStrategy.h"
 #import "SAH264AvEncoder.h"
 #import "SAMacroblockedBounded.h"
+#import "SAConcreteBounded.h"
 @implementation SAAppDelegate
 
 - (void)applicationDidFinishLaunching:(NSNotification *)aNotification
@@ -177,6 +178,10 @@
 {
     NSSavePanel* saveDialog = [NSSavePanel savePanel];
     [saveDialog setAllowedFileTypes: [[NSArray alloc] initWithObjects:@"gif", nil]];
+    
+    [saveDialog setAccessoryView: self.exportSettingsView];
+    [self setupVideoExportSettingsView];
+    
     [saveDialog beginSheetModalForWindow: _window completionHandler: ^(NSInteger returnCode)
     {
 		if (returnCode == NSModalResponseOK)
@@ -186,8 +191,10 @@
             
             // NSLog(@"got file %@", fileName);
             
+            SALayer* layer = (SALayer*)(self->_view.layer);
+            
             GifEncoder* encoder = [GifEncoder new];
-            if (![encoder encode:[self.viewHelper freeze] FilePath:fileName]) // TODO find a way to do this without memorization
+            if (![encoder encodeViewHelper:[self makeExportViewHelper] BlurRadius:layer.blurRadius FilePath:fileName])
             {
                 NSAlert *alert = [[NSAlert alloc] init];
                 [alert addButtonWithTitle:@"OK"];
@@ -299,6 +306,27 @@
     [self.videoExportSettingsController.dimensionsRadioButtonMatrix selectCellWithTag:0];
 }
 
+/** Creates a view helper that renders at the dimensions chosen in the export settings view. */
+-(SAViewHelper*)makeExportViewHelper
+{
+    float tileFootprintCorrectionFactor = [self leastUpheavalTileFootprintCorrectionFactor];
+    
+    NSRect rect = NSMakeRect(0, 0,
+        [self.videoExportSettingsController.videoExportSettings.widthInPixels unsignedIntValue],
+        [self.videoExportSettingsController.videoExportSettings.heightInPixels unsignedIntValue]);
+    
+    SAViewHelper* exportViewHelper = [[SAViewHelper alloc] initWith:[[SAConcreteBounded alloc] initWith:rect]
+                                                               Path:[self.viewHelper spiritedArraySourceFilePath]];
+    [exportViewHelper setTileDrawingStrategy:[self.viewHelper tileDrawingStrategy]];
+    
+    // Otherwise, setting one tile dimension would overwrite the other.
+    exportViewHelper.resizeTileWidthAndHeightTogether = NO;
+    exportViewHelper.desiredTileWidth = tileFootprintCorrectionFactor*self.viewHelper.desiredTileWidth;
+    exportViewHelper.desiredTileHeight = tileFootprintCorrectionFactor*self.viewHelper.desiredTileHeight;
+    
+    return exportViewHelper;
+}
+
 -(IBAction)doExportAsH264EncodedMp4Video:(id)sender
 {
     NSSavePanel* panel = [NSSavePanel savePanel];
@@ -350,14 +378,6 @@
 	layer.blurRadius = blurRadius;
 	[SAAppDelegate uncheckAllBut:menuItem In:_blur];
 	[layer updateBlurLayer];
-	if (blurRadius == 0)
-	{
-		[_exportAsGif setEnabled: YES];
-	}
-	else
-	{
-		[_exportAsGif setEnabled: NO];
-	}
 }
 
 -(IBAction)doBlurRadius0:(id)sender
@@ -402,7 +422,7 @@
 
 -(IBAction)doBlurRadius8:(id)sender
 {
-	[self handleBlurChoice:8u MenuItem:_radius0];
+	[self handleBlurChoice:8u MenuItem:_radius8];
 }
 
 -(IBAction)doBlurRadius9:(id)sender
