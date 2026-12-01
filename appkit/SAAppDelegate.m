@@ -52,7 +52,24 @@
                     if (self.viewHelper!=nil)
                         oldTileDrawingStrategy = [self.viewHelper tileDrawingStrategy];
                     
-					self.viewHelper = [[SAViewHelper alloc] initWith:self->_view Path: fileName];
+                    // This reads the whole file. If that fails, whatever is already open stays that way.
+                    SAViewHelper* openedViewHelper = nil;
+
+                    @try
+                    {
+                        openedViewHelper = [[SAViewHelper alloc] initWith:self->_view Path: fileName];
+                    }
+                    @catch (NSException* exception)
+                    {
+                        NSLog(@"Couldn't open %@: %@", fileName, exception);
+
+                        // The open panel's sheet has to be out of the way before another can be presented.
+                        [openDlg orderOut:nil];
+                        [self showOpenFailureOfFile:[fileName lastPathComponent] Reason:[exception reason]];
+                        return;
+                    }
+
+					self.viewHelper = openedViewHelper;
 					if (self->inaugural)
                     {
                         [self doGraphPaper:nil];
@@ -77,7 +94,7 @@
                     anim.toValue = [NSNumber numberWithDouble:(double)[self.viewHelper frames]-0.01];
                     anim.timingFunction = timingfn;
                     
-                    uint average = [[self.viewHelper content] averageDelayInCentisBetweenFrames];
+                    uint average = [[self.viewHelper content] averagePlaybackDelayInCentisBetweenFrames];
                     // NSLog(@"average delay between frames in centis = %u", average);
                     
                     anim.duration = average * (double)[self.viewHelper frames] / 100.0;
@@ -169,6 +186,18 @@
             }
         }
      ];
+}
+
+-(void)showOpenFailureOfFile:(NSString*)fileName Reason:(NSString*)reason
+{
+    NSAlert *alert = [[NSAlert alloc] init];
+    [alert addButtonWithTitle:@"OK"];
+    [alert setMessageText:[NSString stringWithFormat:@"Couldn't Open “%@”", fileName]];
+    [alert setInformativeText:[NSString stringWithFormat:@"Sorry, this file couldn't be read. It may be damaged. %@",
+                               reason!=nil ? reason : @""]];
+    [alert setAlertStyle:NSAlertStyleWarning];
+
+    [alert beginSheetModalForWindow:_window completionHandler:nil];
 }
 
 - (void)alertDidEnd:(NSAlert *)alert returnCode:(NSInteger)returnCode

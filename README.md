@@ -38,5 +38,5 @@ _Spirited Array_ is licensed under GPL v3.0 and available to clone [on github](h
 
 The project should build directly in XCode 16 (and probably other versions, too.)
 
-_Spirited Array_ makes use of idiosyncratically but permissively-licensed [libgif-5.2.2](https://sourceforge.net/projects/giflib/). To keep things simple, actual binaries are included. But feel free to compile libgif yourself, and replace `lib/libgif.a` and `lib/libgif-i386/a`.
+_Spirited Array_ makes use of idiosyncratically but permissively-licensed [libgif-5.2.2](https://sourceforge.net/projects/giflib/). To keep things simple, actual binaries are included. But feel free to compile libgif yourself, and replace `lib/libgif.a` and `lib/libgif-i386.a`.
 

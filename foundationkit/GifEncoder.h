@@ -16,7 +16,8 @@
 }
 
 /**
- * Attempts to encode and output the animation to a new GIF file, preserving the delay after each frame.
+ * Attempts to encode and output the animation to a new GIF file. Each frame gets its playback delay, which matches the
+ * animation's own delay unless that's zero. See playbackDelayInCentisAfterFrame:.
  * Colors are reduced as necessary to suit the GIF format.
  *
  * Returns NO if the file couldn't be written.

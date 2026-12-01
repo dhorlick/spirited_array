@@ -425,14 +425,14 @@
     
     if ([content frames]>1) // TODO try to ensure this isn't forcing unnecessary memorization
     {
-        float rateInFpsTimes10000 = 100.0f/(float)[content averageDelayInCentisBetweenFrames];
+        float rateInFpsTimes10000 = 100.0f/(float)[content averagePlaybackDelayInCentisBetweenFrames];
         uint integerRateInFps = (uint)round(rateInFpsTimes10000);
         uint firstFourFractionalDigitsOfRateInFps = integerRateInFps % 10000U;
         
         bool uniformFrameRate = YES;
         for (uint i=1; uniformFrameRate && i<[content frames]; i++)
         {
-            if ([content delayInCentisAfterFrame:i]!=[content delayInCentisAfterFrame:i-1])
+            if ([content playbackDelayInCentisAfterFrame:i]!=[content playbackDelayInCentisAfterFrame:i-1])
                 uniformFrameRate = NO;
         }
         
