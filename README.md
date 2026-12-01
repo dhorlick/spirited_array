@@ -10,7 +10,7 @@ v1.0.2 will run on macOS versions as old as 10.7 and at least as new as 15.1. Bu
 
 # Operation
 
-To operate, open the Application on your Mac and choose _Open_ from the _File_ pull-down menu. Then, navigate to and select an animated GIF, static GIF, (static) PNG or (static) TIFF file.
+To operate, open the Application on your Mac and choose _Open_ from the _File_ pull-down menu. Then, navigate to and select an animated GIF, static GIF or (static) PNG file.
 
 An attempt will be made to recognize any pixelation your file exhibits, and remove it. Finally, your animation will be re-pixelated according to the configured tiling strategy, and animated in a loop. Details about your animation will be provided in a status bar at the lower left-hand corner of the animation window.
 
@@ -38,5 +38,5 @@ _Spirited Array_ is licensed under GPL v3.0 and available to clone [on github](h
 
 The project should build directly in XCode 16 (and probably other versions, too.)
 
-_Spirited Array_ makes use of idiosyncratically but permissively-licensed [libgif-5.2.2](https://sourceforge.net/projects/giflib/). To keep things simple, actual binaries are included. But feel free to compile libgif yourself, and replace `lib/libgif.a` and `lib/libgif-i386.a`.
+_Spirited Array_ makes use of permissively licensed [libgif-5.2.2](https://sourceforge.net/projects/giflib/). To keep things simple, actual binaries are included. But feel free to compile libgif yourself, and replace `lib/libgif.a` and `lib/libgif-i386.a`.
 

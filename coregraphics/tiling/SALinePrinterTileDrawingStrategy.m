@@ -61,10 +61,6 @@
 
             }
             
-            // When finished, release the context
-            CGContextRelease(context); 
-            // Free image data memory for the context
-            
             CGContextRelease(context);
             NSNumber* darkPixelCountAsObject = [NSNumber numberWithDouble:darkPixelCount];
             NSMutableArray* charIndexArray = [charIndexArrayKeyedOnCount objectForKey:darkPixelCountAsObject];

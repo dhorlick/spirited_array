@@ -425,9 +425,11 @@
     
     if ([content frames]>1) // TODO try to ensure this isn't forcing unnecessary memorization
     {
-        float rateInFpsTimes10000 = 100.0f/(float)[content averagePlaybackDelayInCentisBetweenFrames];
-        uint integerRateInFps = (uint)round(rateInFpsTimes10000);
-        uint firstFourFractionalDigitsOfRateInFps = integerRateInFps % 10000U;
+        // There are 100 centiseconds in a second.
+        float rateInFpsTimes10000 = 100.0f*10000.0f/(float)[content averagePlaybackDelayInCentisBetweenFrames];
+        uint roundedRateInFpsTimes10000 = (uint)round(rateInFpsTimes10000);
+        uint integerRateInFps = roundedRateInFpsTimes10000 / 10000U;
+        uint firstFourFractionalDigitsOfRateInFps = roundedRateInFpsTimes10000 % 10000U;
         
         bool uniformFrameRate = YES;
         for (uint i=1; uniformFrameRate && i<[content frames]; i++)
@@ -436,7 +438,7 @@
                 uniformFrameRate = NO;
         }
         
-        stagedText = [stagedText stringByAppendingString: [NSString stringWithFormat:@", rate%@%u.%u f/s", uniformFrameRate?@"=":@"≈", integerRateInFps, firstFourFractionalDigitsOfRateInFps]];
+        stagedText = [stagedText stringByAppendingString: [NSString stringWithFormat:@", rate%@%u.%04u f/s", uniformFrameRate?@"=":@"≈", integerRateInFps, firstFourFractionalDigitsOfRateInFps]];
         
         if ([content isKindOfClass:[UnUpSampler class]])
         {
