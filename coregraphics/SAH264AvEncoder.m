@@ -8,47 +8,47 @@
 
 #import "SAH264AvEncoder.h"
 #import <AVFoundation/AVFoundation.h>
-#import "SATileDrawingStrategy.h"
-#import "SAMacroblockedBounded.h"
-#import "SAConcreteBounded.h"
+
+@interface SAH264AvEncoder ()
+
++(CVPixelBufferRef) createPixelBufferOfFrame:(uint)frame ViewHelper:(SAViewHelper*)viewHelper BlurRadius:(uint)blurRadius Size:(CGSize)size ColorSpace:(CGColorSpaceRef)colorSpace Options:(NSDictionary*)options CF_RETURNS_RETAINED;
++(NSError*) errorWithDescription:(NSString*)description;
++(NSError*) errorFromWriter:(AVAssetWriter*)videoWriter;
+
+@end
 
 @implementation SAH264AvEncoder
 
--(void) encode:(NSString*)spiritedArraySourceFilePath TileDrawingStrategy:tileDrawingStrategy WidthInPixels:(uint)widthInPixels HeightInPixels:(uint)heightInPixels TileWidthInPixels:(uint)tileWidthInPixels TileHeightInPixels:(uint)tileHeightInPixels BlurRadius:(uint)blurRadius Url:(NSURL*)url QuicktimeContainer:(BOOL)quicktimeContainer
+-(void) encodeViewHelper:(SAViewHelper*)h264ViewHelper BlurRadius:(uint)blurRadius Url:(NSURL*)url QuicktimeContainer:(BOOL)quicktimeContainer ProgressHandler:(void (^)(double fraction))progressHandler CompletionHandler:(void (^)(NSError* error))completionHandler
 {
-	NSFileManager *fileManager = [NSFileManager defaultManager];
-	if ([fileManager fileExistsAtPath:url.path]) {
-		NSError *error = nil;
-		[fileManager removeItemAtURL:url error:&error];
-		if (error) {
-			NSLog(@"Error removing file: %@", error.localizedDescription);
-		}
-	}
-	
-	// borrowed liberally from http://stackoverflow.com/questions/3741323/how-do-i-export-uiimage-array-as-a-movie/3742212#3742212 and http://www.codegod.com/AVAssetWriterInputPixelBufferAdaptor-use-to-append-QID1296437.aspx :
-    
-    NSRect rect;
-    rect.origin.x    = 0;
-    rect.origin.y    = 0;
-    rect.size.width  = widthInPixels;
-    rect.size.height = heightInPixels;
-    
-    SAConcreteBounded* concreteBounded = [[SAConcreteBounded alloc] initWith: rect];
-    
-    SAMacroblockedBounded* replacementBounded = [[SAMacroblockedBounded alloc] initWithBounded:concreteBounded AndMacroblockOfWidth:8U AndHeight:8U];
-    // NSLog(@"replacementBounded = %@", replacementBounded);
-    
-    SAViewHelper* h264ViewHelper = [[SAViewHelper alloc] initWith:replacementBounded Path:spiritedArraySourceFilePath];
-    [h264ViewHelper setTileDrawingStrategy:tileDrawingStrategy];
-    h264ViewHelper.desiredTileWidth = tileWidthInPixels;
-    h264ViewHelper.desiredTileHeight = tileHeightInPixels;
-    
-    // NSLog(@"newBounded = %@", [h264ViewHelper bounded]);
-    // NSLog(@"    (width=%f, height=%f)", [h264ViewHelper bounds].size.width, [h264ViewHelper bounds].size.height);
+    void (^report)(NSError*) = ^(NSError* failure)
+    {
+        if (failure!=nil)
+            NSLog(@"Video export failed: %@", failure);
+        
+        dispatch_async(dispatch_get_main_queue(), ^{
+            completionHandler(failure);
+        });
+    };
     
     CGSize frameSize = {[h264ViewHelper bounds].size.width, [h264ViewHelper bounds].size.height};
     
+    // Check this before removing any existing file.
+    if (frameSize.width < 1 || frameSize.height < 1)
+    {
+        report([SAH264AvEncoder errorWithDescription:@"The video width and height must be greater than zero."]);
+        return;
+    }
+    
     NSError *error = nil;
+    
+	NSFileManager *fileManager = [NSFileManager defaultManager];
+	if ([fileManager fileExistsAtPath:url.path] && ![fileManager removeItemAtURL:url error:&error]) {
+		report(error);
+		return;
+	}
+	
+	// borrowed liberally from http://stackoverflow.com/questions/3741323/how-do-i-export-uiimage-array-as-a-movie/3742212#3742212 and http://www.codegod.com/AVAssetWriterInputPixelBufferAdaptor-use-to-append-QID1296437.aspx :
     
     NSString* outputFileType = nil;
     if (quicktimeContainer)
@@ -57,10 +57,11 @@
         outputFileType = AVFileTypeMPEG4;
     
     AVAssetWriter *videoWriter = [[AVAssetWriter alloc] initWithURL: url fileType:outputFileType error:&error];
-	if (error) {
-		NSLog(@"Error creating an AVAssetWriter: %@", error.localizedDescription);
-	}
-    NSParameterAssert(videoWriter);
+    if (videoWriter==nil)
+    {
+        report(error!=nil ? error : [SAH264AvEncoder errorWithDescription:@"Couldn't create the video writer."]);
+        return;
+    }
     if (!quicktimeContainer)
         videoWriter.shouldOptimizeForNetworkUse = YES;
     
@@ -73,8 +74,11 @@
                                        assetWriterInputWithMediaType:AVMediaTypeVideo
                                        outputSettings:videoSettings];
     
-    NSParameterAssert(writerInput);
-    NSParameterAssert([videoWriter canAddInput:writerInput]);
+    if (writerInput==nil || ![videoWriter canAddInput:writerInput])
+    {
+        report([SAH264AvEncoder errorWithDescription:@"The video writer rejected the video settings."]);
+        return;
+    }
     [videoWriter addInput:writerInput];
     
     NSDictionary *options = [NSDictionary dictionaryWithObjectsAndKeys:
@@ -83,17 +87,18 @@
     
     AVAssetWriterInputPixelBufferAdaptor* adaptor = [AVAssetWriterInputPixelBufferAdaptor assetWriterInputPixelBufferAdaptorWithAssetWriterInput:writerInput sourcePixelBufferAttributes:options];
     
-    [videoWriter startWriting];
+    if (![videoWriter startWriting])
+    {
+        report([SAH264AvEncoder errorFromWriter:videoWriter]);
+        return;
+    }
     [videoWriter startSessionAtSourceTime:kCMTimeZero];
     
     CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
     
-    size_t bitsPerComponent = 8;
-    size_t bytesPerPixel    = 4;
-    size_t bytesPerRow      = frameSize.width * bytesPerPixel;
-    
     __block int time = 0;
     __block uint frame = 0U;
+    __block BOOL done = NO;
     
     dispatch_queue_t assetWriterQueue = dispatch_queue_create("AssetWriterQueue", DISPATCH_QUEUE_SERIAL); // thanks, http://stackoverflow.com/questions/14121511/avassetwriter-sometimes-fails-with-status-avassetwriterstatusfailed-seems-rando
     
@@ -101,70 +106,121 @@
         {
             // NSLog(@"    again, width=%f, height=%f", [h264ViewHelper bounds].size.width, [h264ViewHelper bounds].size.height);
             
-            while ([writerInput isReadyForMoreMediaData])
+            if (done)
+                return;
+            
+            // Not [h264ViewHelper content], which is nil until the grid has been sampled at the current tile size.
+            SpiritedArray* animation = [h264ViewHelper obtainSpiritedArray];
+            uint frames = [animation frames];
+            NSError* failure = nil;
+            if (frames==0)
+                failure = [SAH264AvEncoder errorWithDescription:@"There are no frames to export."];
+            
+            while (failure==nil && frame<frames && [writerInput isReadyForMoreMediaData])
             {
                 // NSLog(@"encoding frame #%d", frame);
-                CVPixelBufferRef pxbuffer = NULL;
-                CVReturn status = CVPixelBufferCreate(kCFAllocatorDefault, frameSize.width,
-                                                      frameSize.height, kCVPixelFormatType_32ARGB, (__bridge CFDictionaryRef) options,
-                                                      &pxbuffer); // Note that kCVPixelFormatType_32RGBA, which we use elsewhere, is not supported
-                NSParameterAssert(status == kCVReturnSuccess && pxbuffer != NULL);
-                
-                CVPixelBufferLockBaseAddress(pxbuffer, 0);
-                void *pxdata = CVPixelBufferGetBaseAddress(pxbuffer);
-                NSParameterAssert(pxdata != NULL);
-                
-                CGContextRef context = CGBitmapContextCreate(pxdata, frameSize.width, frameSize.height, bitsPerComponent, bytesPerRow, colorSpace, kCGImageAlphaNoneSkipFirst);
-                
-                [h264ViewHelper drawRect:CGRectMake(0, 0, frameSize.width, frameSize.height) Context:context Frame: frame];
-                NSParameterAssert(context);
-				
-				if (blurRadius != 0)
-				{
-					// Convert the CGContextRef to a CGImageRef
-					CGImageRef cgImage = CGBitmapContextCreateImage(context);
-
-					// Create a CIImage from the CGImage
-					CIImage *ciImage = [CIImage imageWithCGImage:cgImage];
-
-					// Apply a CIFilter
-					CIFilter *blurFilter = [CIFilter filterWithName:@"CIGaussianBlur"];
-					[blurFilter setDefaults];
-					[blurFilter setValue:ciImage forKey:kCIInputImageKey];
-					[blurFilter setValue: [NSNumber numberWithFloat:blurRadius] forKey:@"inputRadius"];
-					CIImage *filteredImage = [blurFilter outputImage];
-
-					// Render the filtered CIImage back into the pixel buffer
-					CIContext *ciContext = [CIContext contextWithOptions:nil];
-					[ciContext render:filteredImage toCVPixelBuffer:pxbuffer];
-
-				}
-				
-                CVPixelBufferUnlockBaseAddress(pxbuffer, 0);
-                
-                CVPixelBufferRef buffer = (CVPixelBufferRef)pxbuffer;
-                
-                if(![adaptor appendPixelBuffer:buffer withPresentationTime:CMTimeMake(time, 100)])
+                @autoreleasepool
                 {
-                    @throw [NSException exceptionWithName:@"Can't appendPixelBuffer" reason:nil userInfo: nil];
+                    CVPixelBufferRef pxbuffer = [SAH264AvEncoder createPixelBufferOfFrame:frame ViewHelper:h264ViewHelper BlurRadius:blurRadius Size:frameSize ColorSpace:colorSpace Options:options];
+                    
+                    if (pxbuffer==NULL)
+                    {
+                        failure = [SAH264AvEncoder errorWithDescription:[NSString stringWithFormat:@"Couldn't draw video frame %u.", frame]];
+                    }
+                    else
+                    {
+                        if ([adaptor appendPixelBuffer:pxbuffer withPresentationTime:CMTimeMake(time, 100)])
+                        {
+                            time += [animation delayInCentisAfterFrame:frame];
+                            frame++;
+                            
+                            double fraction = (double)frame / (double)frames;
+                            dispatch_async(dispatch_get_main_queue(), ^{
+                                progressHandler(fraction);
+                            });
+                        }
+                        else
+                        {
+                            failure = [SAH264AvEncoder errorFromWriter:videoWriter];
+                        }
+                        
+                        // The adaptor holds its own reference for as long as it needs one.
+                        CVPixelBufferRelease(pxbuffer);
+                    }
                 }
-                
-                time += [[h264ViewHelper content] delayInCentisAfterFrame:frame];
-                frame++;
-                
-                if (frame >= [[h264ViewHelper content] frames])
-                {
-                    // NSLog(@"our work is done here.");
+            }
+            
+            if (failure==nil && videoWriter.status==AVAssetWriterStatusFailed)
+                failure = [SAH264AvEncoder errorFromWriter:videoWriter];
+            
+            if (failure!=nil)
+            {
+                done = YES;
+                if (videoWriter.status==AVAssetWriterStatusWriting)
                     [writerInput markAsFinished];
-                    [videoWriter endSessionAtSourceTime:CMTimeMake(time,100)];
-                    [videoWriter finishWriting];
-                }
-                
-                // CGColorSpaceRelease(colorSpace); // see http://stackoverflow.com/questions/5269815/does-the-result-of-cgimagegetcolorspaceimage-have-to-be-released
-                CGContextRelease(context);
+                [videoWriter cancelWriting];
+                CGColorSpaceRelease(colorSpace);
+                report(failure);
+            }
+            else if (frame>=frames)
+            {
+                // NSLog(@"our work is done here.");
+                done = YES;
+                [writerInput markAsFinished];
+                [videoWriter endSessionAtSourceTime:CMTimeMake(time,100)];
+                CGColorSpaceRelease(colorSpace);
+                [videoWriter finishWritingWithCompletionHandler:^{
+                    report(videoWriter.status==AVAssetWriterStatusCompleted ? nil : [SAH264AvEncoder errorFromWriter:videoWriter]);
+                }];
             }
         }
     ];
+}
+
+/** Returns NULL if the frame can't be drawn. Otherwise, the caller must release the result. */
++(CVPixelBufferRef) createPixelBufferOfFrame:(uint)frame ViewHelper:(SAViewHelper*)viewHelper BlurRadius:(uint)blurRadius Size:(CGSize)size ColorSpace:(CGColorSpaceRef)colorSpace Options:(NSDictionary*)options CF_RETURNS_RETAINED
+{
+    CVPixelBufferRef pxbuffer = NULL;
+    CVReturn status = CVPixelBufferCreate(kCFAllocatorDefault, size.width, size.height, kCVPixelFormatType_32ARGB,
+                                          (__bridge CFDictionaryRef) options,
+                                          &pxbuffer); // Note that kCVPixelFormatType_32RGBA, which we use elsewhere, is not supported
+    if (status!=kCVReturnSuccess || pxbuffer==NULL)
+        return NULL;
+    
+    CVPixelBufferLockBaseAddress(pxbuffer, 0);
+    
+    // Core Video may pad each row, so ask for the row length instead of assuming it.
+    CGContextRef context = CGBitmapContextCreate(CVPixelBufferGetBaseAddress(pxbuffer), size.width, size.height, 8, CVPixelBufferGetBytesPerRow(pxbuffer), colorSpace, kCGImageAlphaNoneSkipFirst);
+    CGImageRef image = context==NULL ? NULL : [viewHelper createImageOfFrame:frame BlurRadius:blurRadius];
+    BOOL drawn = image!=NULL;
+    
+    if (drawn)
+        CGContextDrawImage(context, CGRectMake(0, 0, size.width, size.height), image);
+    
+    CGImageRelease(image);
+    CGContextRelease(context);
+    CVPixelBufferUnlockBaseAddress(pxbuffer, 0);
+    
+    if (!drawn)
+    {
+        CVPixelBufferRelease(pxbuffer);
+        return NULL;
+    }
+    
+    return pxbuffer;
+}
+
++(NSError*) errorWithDescription:(NSString*)description
+{
+    return [NSError errorWithDomain:@"SAH264AvEncoderErrorDomain" code:1 userInfo:@{NSLocalizedDescriptionKey: description}];
+}
+
++(NSError*) errorFromWriter:(AVAssetWriter*)videoWriter
+{
+    if (videoWriter.error!=nil)
+        return videoWriter.error;
+    
+    return [SAH264AvEncoder errorWithDescription:@"The video writer failed without giving a reason."];
 }
 
 @end

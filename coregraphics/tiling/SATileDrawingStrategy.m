@@ -10,6 +10,20 @@
 
 @implementation SATileDrawingStrategy
 
+-(id) copyWithZone:(NSZone*)zone
+{
+    SATileDrawingStrategy* result = [[[self class] allocWithZone:zone] init];
+    [result adoptMetapixelSizeOf:self];
+    return result;
+}
+
+-(void) adoptMetapixelSizeOf:(SATileDrawingStrategy*)other
+{
+    // Going through the setters lets subclasses recompute anything derived from the size.
+    [self setMetapixelWidthInPixels:[other metapixelWidthInPixels]];
+    [self setMetapixelHeightInPixels:[other metapixelHeightInPixels]];
+}
+
 -(void) setMetapixelWidthInPixels:(uint)designatedMetapixelWidthInPixels
 {
     metapixelWidthInPixels = designatedMetapixelWidthInPixels;

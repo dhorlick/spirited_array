@@ -27,9 +27,9 @@
 {
     uint colorIndex = [SAMetapixelPalette indexFor: color];
     NSNumber* key = [NSNumber numberWithUnsignedInt: colorIndex];
-    NSValue* intermediateResult = [palette objectForKey:key];
-    
-    if (intermediateResult == nil)
+    id cachedImage = [palette objectForKey:key];
+
+    if (cachedImage == nil)
     {
         CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
         
@@ -44,13 +44,15 @@
         CGColorSpaceRelease(colorSpace);
         CGContextRelease(context);
         
-        intermediateResult = [NSValue valueWithBytes:&imageRef objCType:@encode(CGImageRef)];
-        [palette setObject:intermediateResult forKey:key];
+        if (imageRef == NULL)
+            return NULL;
+
+        // Hands our reference to ARC, so the image is released along with the palette.
+        cachedImage = (__bridge_transfer id)imageRef;
+        [palette setObject:cachedImage forKey:key];
     }
-    
-    CGImageRef retrievedCGImageRef;
-    [intermediateResult getValue:&retrievedCGImageRef];
-    return retrievedCGImageRef;
+
+    return (__bridge CGImageRef)cachedImage;
 }
 
 -(SATileDrawingStrategy*) strategy

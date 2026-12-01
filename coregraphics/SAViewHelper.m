@@ -53,6 +53,31 @@
     return self;
 }
 
+-(id)initWith:(NSObject*)designatedBounded Content:(SpiritedArray*)designatedContent TileWidth:(uint)designatedTileWidth TileHeight:(uint)designatedTileHeight
+{
+    self = [super init];
+    if (self)
+    {
+        if(![designatedBounded respondsToSelector:@selector(bounds)])
+        {
+            [NSException raise:@"MyDelegate Exception"
+                        format:@"Parameter lacks a bounds selector at %d", (int)__LINE__];
+        }
+        
+        _bounded = designatedBounded;
+        self.resizeTileWidthAndHeightTogether = NO;
+        
+        // Assigned directly, because the tile size setters discard the content.
+        desiredTileWidth = designatedTileWidth;
+        desiredTileHeight = designatedTileHeight;
+        content = designatedContent;
+        tileContent = designatedContent;
+        [self regenerateStatusText];
+    }
+    
+    return self;
+}
+
 -(void)drawRect:(NSRect)dirtyRect Context:(CGContextRef)context Frame: (uint)frame
 {
     // TODO do something with dirtyRect?

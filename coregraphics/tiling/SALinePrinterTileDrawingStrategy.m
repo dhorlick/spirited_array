@@ -110,6 +110,13 @@
     return self;
 }
 
+-(id) copyWithZone:(NSZone*)zone
+{
+    SALinePrinterTileDrawingStrategy* result = [[[self class] allocWithZone:zone] initWithFontFamily:fontFamily];
+    [result adoptMetapixelSizeOf:self];
+    return result;
+}
+
 -(void) drawX: (uint)x Y: (uint)y Color: (SAColorType) color Context:(CGContextRef)context Height:(uint)height
 {
     CGContextSelectFont(context, [fontFamily cStringUsingEncoding:NSASCIIStringEncoding], 26.0, kCGEncodingMacRoman); // TODO revisit
