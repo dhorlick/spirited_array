@@ -30,7 +30,7 @@ By default, the vertical and horizontal sliders will be locked together. You can
 
 To export re-pixelated video to a file, use the appropriate Export corresponding to the desired output format under the _File_ Menu. The choices are QuickTime movie, MP4 video, and Animated GIF. Each lets you choose the output dimensions, and applies any selected blur.
 
-The GIF format is limited to 256 colors per frame (barring tricks), so exporting to GIF may visibly alter colors, especially with blur. Also, be advised that large frames and long durations can result in truly enormous output GIF file sizes.
+The GIF format is limited to 256 colors per frame (barring tricks), so exporting to GIF may visibly alter colors, especially with blur. Also, be advised that large frames and high frame counts can result in truly enormous output GIF file sizes.
 
 # Building from Source
 
