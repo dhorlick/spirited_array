@@ -263,6 +263,8 @@
     
     for (uint f=0; f<[content frames]; f++)
     {
+        [result setDelayInCentisTo:[spiritedArray delayInCentisAfterFrame:f] AfterFrame:f];
+        
         // TODO center
         
         // TODO introduce SATileBlittingStrategies? Or would that perform badly for command line users providing their own tiles?
