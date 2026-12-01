@@ -473,10 +473,7 @@
         <customObject id="ZXz-AX-ooX" customClass="SAVideoExportSettingsController">
             <connections>
                 <outlet property="dimensionsRadioButtonMatrix" destination="FMj-ea-6IQ" id="YkM-dJ-cIz"/>
-                <outlet property="firstRadioCEll" destination="b7D-h3-jxo" id="NXg-Cr-eIe"/>
-                <outlet property="firstRadioCell" destination="b7D-h3-jxo" id="RTy-HC-gk0"/>
                 <outlet property="heightInPixelsTextField" destination="pzL-IV-Xun" id="wFr-qJ-K9V"/>
-                <outlet property="radioButton" destination="FMj-ea-6IQ" id="xeb-ze-oG3"/>
                 <outlet property="videoExportSettings" destination="Yjx-id-Cdc" id="HxT-Nl-wGd"/>
                 <outlet property="widthInPixelsTextField" destination="72m-dz-x2f" id="tbM-aO-NXW"/>
             </connections>
