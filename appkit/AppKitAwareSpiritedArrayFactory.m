@@ -7,9 +7,59 @@
 //
 
 #import "AppKitAwareSpiritedArrayFactory.h"
-#import "CoreGraphicsImageDataBackedSpiritedArray.h"
+#import "MemorizedSpiritedArray.h"
 
 @implementation AppKitAwareSpiritedArrayFactory
+
+/**
+ * PNG's come in many pixel formats (indexed, grayscale, RGB, RGBA, 16 bits per channel, etc.), so rather
+ * than interpreting the encoded bytes ourselves, we let Core Graphics draw the image into a bitmap with a
+ * layout that we choose. Transparent areas end up composited over black.
+ */
++(SpiritedArray *) buildFromStillImage:(NSString *)imageFileName
+{
+    CGImageRef cgImage = [[NSBitmapImageRep imageRepWithContentsOfFile:imageFileName] CGImage];
+    if (cgImage == NULL)
+    {
+        @throw [NSException exceptionWithName:@"Can't open image file" reason:[NSString stringWithFormat:@"Attempt to open %@ failed.", imageFileName] userInfo: nil];
+    }
+
+    // These are dimensions in pixels. -[NSImage size] is in points, which differ for images that aren't 72 DPI.
+    size_t width = CGImageGetWidth(cgImage);
+    size_t height = CGImageGetHeight(cgImage);
+    size_t bytesPerRow = 4 * width;
+
+    NSMutableData* bitmapData = [NSMutableData dataWithLength:bytesPerRow * height]; // zero-filled, i.e. black
+    CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
+    CGContextRef context = CGBitmapContextCreate([bitmapData mutableBytes], width, height, 8, bytesPerRow, colorSpace,
+                                                 (CGBitmapInfo)kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+    CGColorSpaceRelease(colorSpace);
+
+    if (context == NULL)
+    {
+        @throw [NSException exceptionWithName:NSInternalInconsistencyException reason:[NSString stringWithFormat:@"Couldn't create a bitmap context for %@", imageFileName] userInfo: nil];
+    }
+
+    CGContextDrawImage(context, CGRectMake(0, 0, width, height), cgImage);
+    CGContextRelease(context);
+
+    MemorizedSpiritedArray* result = [[MemorizedSpiritedArray alloc] initWith:1U Width:(uint)width Height:(uint)height];
+    const UInt8* bytes = [bitmapData bytes];
+
+    for (uint y=0U; y<height; y++)
+    {
+        for (uint x=0U; x<width; x++)
+        {
+            const UInt8* rgba = bytes + y*bytesPerRow + 4*x;
+            SAColorType color = { .Red = rgba[0], .Green = rgba[1], .Blue = rgba[2] };
+            [result writePixelColorAtFrame:0U X:x Y:y Color:color];
+        }
+    }
+
+    [result setDelayInCentisTo:10U AfterFrame:0U];
+
+    return result;
+}
 
 +(SpiritedArray *) build:(NSString *)imageFileName
 {
@@ -20,33 +70,7 @@
 	
 	if ([extension caseInsensitiveCompare: @"png"]==0)
 	{
-        /** ?
-         UIImage *image = [UIImage imageNamed:@"image.png"];
-         CGImageRef imageRef = [image CGImage];
-         */
-        
-        NSImage* nsImage = [[NSImage alloc] initWithContentsOfFile:imageFileName];
-        if (nsImage == nil)
-        {
-            @throw [NSException exceptionWithName:@"Can't open image file" reason:[NSString stringWithFormat:@"Attempt to open %@ returned nil.", imageFileName] userInfo: nil];
-        }
-        
-        // CGContextRef context = CGBitmapContextCreate(NULL, 14, 14, 8, 0, colorSpace, kCGImageAlphaPremultipliedLast);
-        // [nsImage CGImageForProposedRect:nil context:context hints:nil];
-        
-        NSData *imageData = [nsImage TIFFRepresentation];
-        
-        return [[CoreGraphicsImageDataBackedSpiritedArray alloc] initWithImageData:(UInt8*)[imageData bytes] Width: [nsImage size].width Height:[nsImage size].height];
-        
-        // CFDataRef cfImageData = CFBridgingRetain(imageData);
-        // CGImageSourceRef source = CGImageSourceCreateWithData(cfImageData, NULL);
-        // CGImageRef maskRef =  CGImageSourceCreateImageAtIndex(source, 0, NULL);
-        
-        // CGContextRelease(context);
-        // CFRelease(cfImageData);
-        // CFRelease(source);
-        
-        // TODO release imageData, somehow?
+        return [AppKitAwareSpiritedArrayFactory buildFromStillImage:imageFileName];
 	}
 	else
 	{
