@@ -15,7 +15,10 @@
 
 /**
  * The view helper's bounds supply the video dimensions, which should be even.
+ *
+ * Frames are encoded in the background. When that ends, or if it can't start, the completion handler is called on the
+ * main queue, with nil to indicate success.
  */
--(void) encodeViewHelper:(SAViewHelper*)viewHelper BlurRadius:(uint)blurRadius Url:(NSURL*)url QuicktimeContainer:(BOOL)quicktimeContainer;
+-(void) encodeViewHelper:(SAViewHelper*)viewHelper BlurRadius:(uint)blurRadius Url:(NSURL*)url QuicktimeContainer:(BOOL)quicktimeContainer CompletionHandler:(void (^)(NSError* error))completionHandler;
 
 @end

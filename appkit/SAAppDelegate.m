@@ -352,6 +352,21 @@
     return exportViewHelper;
 }
 
+-(void)showVideoExportFailure:(NSError*)error
+{
+    NSAlert *alert = [[NSAlert alloc] init];
+    [alert addButtonWithTitle:@"OK"];
+    [alert setMessageText:@"Video Export Failed"];
+    
+    NSString* informativeText = [NSString stringWithFormat:@"Sorry, the video file couldn't be written. %@", [error localizedDescription]];
+    if ([error localizedFailureReason]!=nil)
+        informativeText = [informativeText stringByAppendingFormat:@" %@", [error localizedFailureReason]];
+    [alert setInformativeText:informativeText];
+    [alert setAlertStyle:NSAlertStyleWarning];
+    
+    [alert beginSheetModalForWindow:_window completionHandler:nil];
+}
+
 -(IBAction)doExportAsH264EncodedMp4Video:(id)sender
 {
     NSSavePanel* panel = [NSSavePanel savePanel];
@@ -368,7 +383,11 @@
              
              SAH264AvEncoder* encoder = [SAH264AvEncoder new];
              // H.264 video needs even dimensions. Other than when trimming, round to whole 8-pixel blocks.
-             [encoder encodeViewHelper:[self makeExportViewHelperWithPresetBlockSize:8U TrimmedBlockSize:2U] BlurRadius:layer.blurRadius Url:[panel URL] QuicktimeContainer:NO];
+             [encoder encodeViewHelper:[self makeExportViewHelperWithPresetBlockSize:8U TrimmedBlockSize:2U] BlurRadius:layer.blurRadius Url:[panel URL] QuicktimeContainer:NO CompletionHandler:^(NSError* error)
+                {
+                    if (error!=nil)
+                        [self showVideoExportFailure:error];
+                }];
          }
      }
      ];
@@ -391,7 +410,11 @@
              
              SAH264AvEncoder* encoder = [SAH264AvEncoder new];
 			 // H.264 video needs even dimensions. Other than when trimming, round to whole 8-pixel blocks.
-			 [encoder encodeViewHelper:[self makeExportViewHelperWithPresetBlockSize:8U TrimmedBlockSize:2U] BlurRadius:layer.blurRadius Url:[panel URL] QuicktimeContainer:YES];
+			 [encoder encodeViewHelper:[self makeExportViewHelperWithPresetBlockSize:8U TrimmedBlockSize:2U] BlurRadius:layer.blurRadius Url:[panel URL] QuicktimeContainer:YES CompletionHandler:^(NSError* error)
+                {
+                    if (error!=nil)
+                        [self showVideoExportFailure:error];
+                }];
          }
      }
      ];
