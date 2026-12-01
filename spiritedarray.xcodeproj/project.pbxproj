@@ -24,6 +24,7 @@
 		234E3A7316E6E9D900AD4FC8 /* SACoreGraphicsConverter.m in Sources */ = {isa = PBXBuildFile; fileRef = 234E3A7216E6E9D900AD4FC8 /* SACoreGraphicsConverter.m */; };
 		234F5AA2171BB6A200D10388 /* SAFrameWheelViewHelper.m in Sources */ = {isa = PBXBuildFile; fileRef = 234F5AA1171BB6A200D10388 /* SAFrameWheelViewHelper.m */; };
 		2354BC60163246A100CF11F6 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2354BC5F163246A100CF11F6 /* Cocoa.framework */; };
+		2A9C51D12F00000100000011 /* ImageIO.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2A9C51D12F00000100000012 /* ImageIO.framework */; };
 		2354BC6A163246A100CF11F6 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 2354BC68163246A100CF11F6 /* InfoPlist.strings */; };
 		2354BC6C163246A100CF11F6 /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = 2354BC6B163246A100CF11F6 /* main.m */; };
 		2354BC70163246A100CF11F6 /* Credits.rtf in Resources */ = {isa = PBXBuildFile; fileRef = 2354BC6E163246A100CF11F6 /* Credits.rtf */; };
@@ -114,6 +115,7 @@
 		234F5AA1171BB6A200D10388 /* SAFrameWheelViewHelper.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = SAFrameWheelViewHelper.m; path = coregraphics/SAFrameWheelViewHelper.m; sourceTree = SOURCE_ROOT; };
 		2354BC5B163246A100CF11F6 /* Spirited Array.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Spirited Array.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		2354BC5F163246A100CF11F6 /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = System/Library/Frameworks/Cocoa.framework; sourceTree = SDKROOT; };
+		2A9C51D12F00000100000012 /* ImageIO.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ImageIO.framework; path = System/Library/Frameworks/ImageIO.framework; sourceTree = SDKROOT; };
 		2354BC62163246A100CF11F6 /* AppKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppKit.framework; path = System/Library/Frameworks/AppKit.framework; sourceTree = SDKROOT; };
 		2354BC63163246A100CF11F6 /* CoreData.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreData.framework; path = System/Library/Frameworks/CoreData.framework; sourceTree = SDKROOT; };
 		2354BC64163246A100CF11F6 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
@@ -206,6 +208,7 @@
 				233A593117F29E510061BF21 /* CoreMedia.framework in Frameworks */,
 				23C0717416F2C200007AAF7D /* QuartzCore.framework in Frameworks */,
 				2354BC60163246A100CF11F6 /* Cocoa.framework in Frameworks */,
+				2A9C51D12F00000100000011 /* ImageIO.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -253,6 +256,7 @@
 				233A593217F29E5E0061BF21 /* AVFoundation.framework */,
 				233A593017F29E510061BF21 /* CoreMedia.framework */,
 				2354BC5F163246A100CF11F6 /* Cocoa.framework */,
+				2A9C51D12F00000100000012 /* ImageIO.framework */,
 				2354BC61163246A100CF11F6 /* Other Frameworks */,
 			);
 			name = Frameworks;

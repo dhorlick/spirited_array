@@ -13,6 +13,7 @@
 #import "OptimizedSpiritedArray.h"
 #import "StreamedGifDecoder.h"
 #import "GifEncoder.h"
+#import <ImageIO/ImageIO.h>
 #import "SpiritedArrayFactory.h"
 #import "AppKitAwareSpiritedArrayFactory.h"
 
@@ -192,12 +193,37 @@
     
     /* SAColorType filtered5 = filterPixel(red, purple);
     XCTAssertTrue(SAEqualColorTypes(filtered5, purple), @"Red filtered against Purple != Purple; it's %@", SADescribeColorType(filtered5)); */
+}
+
+- (void)testGifExportOfMoreThan256Colors
+{
+    MemorizedSpiritedArray* msa = [[MemorizedSpiritedArray alloc] initWith:3 Width:32 Height:32];
     
-    unsigned long anotherResult = [GifEncoder lowestPowerOfTwoThatIsNotLessThan: 61lu];
-    XCTAssertEqual(64lu, anotherResult, @"%u != 64", anotherResult);
+    for (uint frame=0U; frame<3U; frame++)
+    {
+        for (uint y=0U; y<32U; y++)
+        {
+            for (uint x=0U; x<32U; x++)
+            {
+                SAColorType color = {x*8U, y*8U, frame*100U};
+                [msa writePixelColorAtFrame:frame X:x Y:y Color:color];
+            }
+        }
+    }
     
-    unsigned long anotherOtherResult = [GifEncoder lowestPowerOfTwoThatIsNotLessThan:188lu];
-    XCTAssertEqual(256lu, anotherOtherResult, @"%u != 256", anotherResult);
+    NSString* path = [self pathForTemporaryFileWithPrefix:@"export"];
+    XCTAssertTrue([[GifEncoder new] encode:msa FilePath:path]);
+    
+    CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:path], NULL);
+    XCTAssertTrue(source!=NULL);
+    
+    if (source==NULL)
+        return;
+    
+    XCTAssertEqual((size_t)3, CGImageSourceGetCount(source));
+
+    CFRelease(source);
+    [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
 }
 
 -(void) dontTestGif

@@ -14,12 +14,11 @@
 }
 
 /**
- * Attempts to encode and output the animation to a new GIF file.
+ * Attempts to encode and output the animation to a new GIF file. Colors are reduced as necessary to suit
+ * the GIF format.
  *
- * Returns the number of colors in the output palette. If it is greater than 256, conclude that the encoding failed.
+ * Returns NO if the file couldn't be written.
  */
--(unsigned long) encode: (SpiritedArray*) designatedSpiritedArray FilePath: (NSString*)designatedFilePath;
-// +(uint) countColorsInSpiritedArray: (SpiritedArray*) spiritedArray;
-+(unsigned long) lowestPowerOfTwoThatIsNotLessThan: (unsigned long) value;
+-(BOOL) encode: (SpiritedArray*) designatedSpiritedArray FilePath: (NSString*)designatedFilePath;
 
 @end
