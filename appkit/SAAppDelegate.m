@@ -14,6 +14,7 @@
 #import "SATileDrawingStrategy.h"
 #import "SALightEmittingDiodeTileDrawingStrategy.h"
 #import "SAFatBitsTileDrawingStrategy.h"
+#import "SAInverseFatBitsTileDrawingStrategy.h"
 #import "SAGraphPaperTileDrawingStrategy.h"
 #import "SAH264AvEncoder.h"
 #import "SAMacroblockedBounded.h"
@@ -98,6 +99,7 @@
                     
 					[self->_lightEmittingDiodes setEnabled:YES];
 					[self->_fatBits setEnabled:YES];
+					[self->_inverseFatBits setEnabled:YES];
 					[self->_solidColors setEnabled:YES];
 					[self->_meta setEnabled: YES];
 					[self->_graphPaper setEnabled:YES];
@@ -233,6 +235,15 @@
     {
         [self.viewHelper setTileDrawingStrategy: [SAFatBitsTileDrawingStrategy new]];
         [SAAppDelegate uncheckAllBut:_fatBits In:_tiling];
+    }
+}
+
+-(IBAction) doInverseFatBits:(id)sender
+{
+    if (self.viewHelper != nil)
+    {
+        [self.viewHelper setTileDrawingStrategy: [SAInverseFatBitsTileDrawingStrategy new]];
+        [SAAppDelegate uncheckAllBut:_inverseFatBits In:_tiling];
     }
 }
 

@@ -65,6 +65,7 @@
 		23EC072817C1C27700D24339 /* CoreGraphicsImageDataBackedSpiritedArray.m in Sources */ = {isa = PBXBuildFile; fileRef = 23EC072717C1C27700D24339 /* CoreGraphicsImageDataBackedSpiritedArray.m */; };
 		23F0237816F6C560007736BC /* SATileDrawingStrategy.m in Sources */ = {isa = PBXBuildFile; fileRef = 23F0237716F6C560007736BC /* SATileDrawingStrategy.m */; };
 		23F0237B16F7F34D007736BC /* SAFatBitsTileDrawingStrategy.m in Sources */ = {isa = PBXBuildFile; fileRef = 23F0237A16F7F34C007736BC /* SAFatBitsTileDrawingStrategy.m */; };
+		5A1FB17500000000000000B1 /* SAInverseFatBitsTileDrawingStrategy.m in Sources */ = {isa = PBXBuildFile; fileRef = 5A1FB17500000000000000A2 /* SAInverseFatBitsTileDrawingStrategy.m */; };
 		23F0237E16F7F6F6007736BC /* SALightEmittingDiodeTileDrawingStrategy.m in Sources */ = {isa = PBXBuildFile; fileRef = 23F0237D16F7F6F5007736BC /* SALightEmittingDiodeTileDrawingStrategy.m */; };
 		23F0E9B0210EC58200DF5860 /* nyan.gif in Resources */ = {isa = PBXBuildFile; fileRef = 23DCEFD916A3B99600A7F484 /* nyan.gif */; };
 		23F0E9B2210EC73D00DF5860 /* nyan_frame_1.png in Resources */ = {isa = PBXBuildFile; fileRef = 23F0E9B1210EC73D00DF5860 /* nyan_frame_1.png */; };
@@ -186,6 +187,8 @@
 		23F0237716F6C560007736BC /* SATileDrawingStrategy.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = SATileDrawingStrategy.m; path = ../coregraphics/tiling/SATileDrawingStrategy.m; sourceTree = "<group>"; };
 		23F0237916F7F34C007736BC /* SAFatBitsTileDrawingStrategy.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = SAFatBitsTileDrawingStrategy.h; path = coregraphics/tiling/SAFatBitsTileDrawingStrategy.h; sourceTree = SOURCE_ROOT; };
 		23F0237A16F7F34C007736BC /* SAFatBitsTileDrawingStrategy.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = SAFatBitsTileDrawingStrategy.m; path = coregraphics/tiling/SAFatBitsTileDrawingStrategy.m; sourceTree = SOURCE_ROOT; };
+		5A1FB17500000000000000A1 /* SAInverseFatBitsTileDrawingStrategy.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = SAInverseFatBitsTileDrawingStrategy.h; path = coregraphics/tiling/SAInverseFatBitsTileDrawingStrategy.h; sourceTree = SOURCE_ROOT; };
+		5A1FB17500000000000000A2 /* SAInverseFatBitsTileDrawingStrategy.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = SAInverseFatBitsTileDrawingStrategy.m; path = coregraphics/tiling/SAInverseFatBitsTileDrawingStrategy.m; sourceTree = SOURCE_ROOT; };
 		23F0237C16F7F6F5007736BC /* SALightEmittingDiodeTileDrawingStrategy.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = SALightEmittingDiodeTileDrawingStrategy.h; path = coregraphics/tiling/SALightEmittingDiodeTileDrawingStrategy.h; sourceTree = SOURCE_ROOT; };
 		23F0237D16F7F6F5007736BC /* SALightEmittingDiodeTileDrawingStrategy.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = SALightEmittingDiodeTileDrawingStrategy.m; path = coregraphics/tiling/SALightEmittingDiodeTileDrawingStrategy.m; sourceTree = SOURCE_ROOT; };
 		23F0E9B1210EC73D00DF5860 /* nyan_frame_1.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = nyan_frame_1.png; sourceTree = "<group>"; };
@@ -366,6 +369,8 @@
 				23F0237D16F7F6F5007736BC /* SALightEmittingDiodeTileDrawingStrategy.m */,
 				23F0237916F7F34C007736BC /* SAFatBitsTileDrawingStrategy.h */,
 				23F0237A16F7F34C007736BC /* SAFatBitsTileDrawingStrategy.m */,
+				5A1FB17500000000000000A1 /* SAInverseFatBitsTileDrawingStrategy.h */,
+				5A1FB17500000000000000A2 /* SAInverseFatBitsTileDrawingStrategy.m */,
 				23EC072317C0EDD500D24339 /* SALinePrinterTileDrawingStrategy.h */,
 				23EC072417C0EDD500D24339 /* SALinePrinterTileDrawingStrategy.m */,
 				23D57CAB17D8261F00D5F5A4 /* SAColorLinePrinterTileDrawingStrategy.h */,
@@ -555,6 +560,7 @@
 				23C0717216F17B6E007AAF7D /* SALayer.m in Sources */,
 				23F0237816F6C560007736BC /* SATileDrawingStrategy.m in Sources */,
 				23F0237B16F7F34D007736BC /* SAFatBitsTileDrawingStrategy.m in Sources */,
+				5A1FB17500000000000000B1 /* SAInverseFatBitsTileDrawingStrategy.m in Sources */,
 				23F0237E16F7F6F6007736BC /* SALightEmittingDiodeTileDrawingStrategy.m in Sources */,
 				232992DA1717930400EFAAB9 /* ImageMetapixelPalette.m in Sources */,
 				23C6863417FD18DA00C5EAF8 /* SAVideoExportSettings.m in Sources */,

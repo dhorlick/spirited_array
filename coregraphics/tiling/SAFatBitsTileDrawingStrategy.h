@@ -14,4 +14,15 @@
     uint metapixelWidthInPixelsMinusAnyTrim;
     uint metapixelHeightInPixelsMinusAnyTrim;
 }
+
+/**
+ * The color of unfilled bits and of the grid between bits.
+ */
+-(SAColorType) paperColor;
+
+/**
+ * The color of filled bits.
+ */
+-(SAColorType) inkColor;
+
 @end

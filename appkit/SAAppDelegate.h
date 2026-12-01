@@ -37,6 +37,7 @@
 @property (weak) IBOutlet NSMenuItem* lightEmittingDiodes;
 @property (weak) IBOutlet NSMenuItem* meta;
 @property (weak) IBOutlet NSMenuItem* fatBits;
+@property (weak) IBOutlet NSMenuItem* inverseFatBits;
 @property (weak) IBOutlet NSMenuItem* graphPaper;
 @property (weak) IBOutlet NSMenuItem* crossStitch;
 @property (weak) IBOutlet NSMenu* linePrinter;
@@ -67,6 +68,7 @@
 -(IBAction)doSolidColors:(id)sender;
 -(IBAction)doLightEmittingDiodes:(id)sender;
 -(IBAction)doFatBits:(id)sender;
+-(IBAction)doInverseFatBits:(id)sender;
 -(IBAction)doGraphPaper:(id)sender;
 
 -(IBAction)doExportAsH264EncodedMp4Video:(id)sender;
